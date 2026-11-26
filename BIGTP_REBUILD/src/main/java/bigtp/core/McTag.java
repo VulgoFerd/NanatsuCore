@@ -1,5 +1,6 @@
 package bigtp.core;
 
+import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 
 /** Adapts a live {@code NBTTagCompound} to the {@link Tag} contract. */
@@ -17,6 +18,12 @@ public final class McTag implements Tag {
     @Override
     public boolean has(String key) {
         return delegate.func_74764_b(key);
+    }
+
+    @Override
+    public byte type(String key) {
+        NBTBase base = delegate.func_74781_a(key);
+        return base == null ? TYPE_ABSENT : base.func_74732_a();
     }
 
     @Override

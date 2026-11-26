@@ -25,6 +25,17 @@ public final class TpAccess {
     /** Players that still need an initial 64-bit TP push to the client. */
     private static final Set<EntityPlayer> PENDING_SYNC = ConcurrentHashMap.newKeySet();
 
+    static {
+        // NBT conflicts found while reading TP are reported to bigtp-debug.log instead of
+        // being silently reinterpreted.
+        TpStore.setDiagnostics(new TpStore.Diagnostics() {
+            @Override
+            public void warn(String message) {
+                debug("TPSTORE " + message);
+            }
+        });
+    }
+
     private TpAccess() {
     }
 

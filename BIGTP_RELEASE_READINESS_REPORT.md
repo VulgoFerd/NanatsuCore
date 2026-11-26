@@ -22,7 +22,7 @@ evidência (carga, HUD, regressão completa).
 
 | # | Bloqueador | Severidade |
 |---|---|---|
-| B1 | Migração ignora a chave `jrmcTplong` da implementação anterior → todo TP acima de 2.147.483.647 é perdido no primeiro login (reproduzido: 9e18 → 2.147.483.647) | **Crítico — perda de dados** |
+| B1 | ~~Migração ignora a chave `jrmcTplong`~~ — **CORRIGIDO** na branch `fix/b1-jrmcTplong-migration` (precedência `jrmcTpL > jrmcTplong > jrmcTpint > jrmcTp`, migração explícita, ferramenta dry-run, 15 testes, JARs novos `b997…`/`770b…`). Ver `BIGTP_B1_FIX_REPORT.md`. | **Resolvido em código; smoke funcional em jogo pendente** |
 | B2 | Formato do pacote de estatísticas mudou de `int` para `long`; cliente sem o JAR novo dessincroniza | **Crítico — indisponibilidade** |
 | B3 | Nenhum teste de carga/TPS/MSPT, nenhum teste de longa duração, nenhum teste em outra máquina | **Crítico — sem evidência** |
 
@@ -217,7 +217,7 @@ tick** (perda do ganho, não do saldo). Isso é decisão consciente do projeto (
 | 7 | Logout / login | **PASS** | clientes conectaram/desconectaram 3× mantendo saldo |
 | 8 | Desligamento e reinício | **PASS** | kill + restart + login: saldo idêntico (§4.4) |
 | 9 | NBT ausente/inconsistente | **PASS** | tag vazia → 0; `jrmcTpint=-5` → 0 e espelho corrigido |
-| 10 | Migração de personagens existentes | **FAIL** | ver B1 — implementação anterior não é migrada |
+| 10 | Migração de personagens existentes | **PASS (offline)** | `jrmcTplong → jrmcTpL` recuperado integralmente em 8 saves reais (`migrados=6, valor_alterado=2, falhas=0`); `9e18` preservado. Ver `BIGTP_B1_FIX_REPORT.md` §4. |
 
 ### 4.2 Estrutura persistida (arquivo real do servidor)
 
@@ -259,7 +259,7 @@ sobrevive ao save.
   legados leem.
 - Valor negativo armazenado é normalizado para 0 (não corrompe, não propaga).
 
-### 4.6 B1 — Perda de TP na migração da implementação anterior (BLOQUEADOR)
+### 4.6 B1 — Perda de TP na migração da implementação anterior (CORRIGIDO — ver `BIGTP_B1_FIX_REPORT.md`)
 
 A implementação anterior presente neste repositório (`JRMCore-v1.3.51-bignum.jar` e a linhagem
 `artifacts/JRMCore-v1.3.51-tp-long-*.jar` / `AUDITORIA_DBC/bigtp/dist/1.1.x`) grava o saldo de 64
@@ -654,3 +654,22 @@ provavelmente aprovada com condições.
 - Commits/push: **não**
 - Mundo de produção usado: **não** (somente `AUDITORIA_DBC/BigTP_Test_Server`)
 - Todo artefato de evidência é reproduzível a partir dos comandos e caminhos citados.
+
+---
+
+## 17. ADDENDUM — Correção B1 (2026-11-26)
+
+B1 foi corrigido na branch `fix/b1-jrmcTplong-migration`. Detalhes completos em
+`BIGTP_B1_FIX_REPORT.md`. Resumo:
+
+- Precedência de leitura: `jrmcTpL → jrmcTplong → jrmcTpint → jrmcTp → 0`, com validação de
+  tipo NBT e diagnóstico em conflito.
+- `migrate()` explícito, idempotente, preserva a chave antiga para rollback.
+- `write()` sincroniza `jrmcTplong` apenas quando já existe como TAG_Long (mundos novos não
+  ganham a chave).
+- 15 testes novos; build `PASSED: 45, FAILED: 0`; verificadores `10 passed, 0 failed`.
+- Migração real de 8 playerdata: `migrados=6, valor_alterado=2, falhas=0`, `9e18` preservado.
+- Novos JARs: `b9971467…` (JRMCore), `770b0146…` (NPCDBC), `3fdbf8c5…` (DBC, inalterado).
+- Smoke test em jogo: linkage de runtime OK (sem erros de classe); login não completou por
+  timeout de handshake modded não relacionado ao BigTP (addon kamkeel). Veredito global continua
+  **NOT READY FOR PRODUCTION** (B2, B3 e demais bloqueadores intactos).

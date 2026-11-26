@@ -16,6 +16,21 @@ public final class FakeTag implements Tag {
     }
 
     @Override
+    public byte type(String key) {
+        Object v = values.get(key);
+        if (v instanceof Integer) {
+            return TYPE_INT;
+        }
+        if (v instanceof Long) {
+            return TYPE_LONG;
+        }
+        if (v instanceof Short) {
+            return TYPE_SHORT;
+        }
+        return v == null ? TYPE_ABSENT : TYPE_COMPOUND;
+    }
+
+    @Override
     public int getInt(String key) {
         Object v = values.get(key);
         return v instanceof Integer ? (Integer) v : 0;
