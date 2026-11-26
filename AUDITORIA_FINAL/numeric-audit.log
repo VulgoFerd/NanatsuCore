@@ -1,0 +1,24 @@
+== ROUND-TRIP write/read (valor -> gravado -> lido -> espelho) ==
+in=0 write=0 read=0 mirror=0 exact=true
+in=1 write=1 read=1 mirror=1 exact=true
+in=2147483646 write=2147483646 read=2147483646 mirror=2147483646 exact=true
+in=2147483647 write=2147483647 read=2147483647 mirror=2147483647 exact=true
+in=2147483648 write=2147483648 read=2147483648 mirror=2147483647 exact=true
+in=4294967296 write=4294967296 read=4294967296 mirror=2147483647 exact=true
+in=1000000000000 write=1000000000000 read=1000000000000 mirror=2147483647 exact=true
+in=9000000000000000000 write=9000000000000000000 read=9000000000000000000 mirror=2147483647 exact=true
+in=9223372036854775807 write=9223372036854775807 read=9223372036854775807 mirror=2147483647 exact=true
+== OPERACOES NOS LIMITES ==
+gain(Long.MAX-5, +1000) = 9223372036854775807 saturated=true
+gain(0, +5000000000) = 2000000000 (cap por evento 2000000000)
+spend(100, 500) = 0 (piso 0)
+spend(100, -50) = 100 (delta negativo ignorado)
+gain(100, -50) = 100 (delta negativo ignorado)
+legacyIntWrite(mirror MAX - 1000) saldo 9e18 -> 8999999999999999000 delta=1000
+legacyIntWrite(wrap negativo) saldo 9e18 -> 9000000000000000000 preserved=true
+read(autoridade negativa -123) -> 0 mirror=0
+addSaturated(Long.MAX, 1) = 9223372036854775807
+addSaturated(0, -1) = 0
+addSaturated(Long.MAX, Long.MAX) = 9223372036854775807
+clamp(-5) = 0
+mirror(Long.MAX) = 2147483647

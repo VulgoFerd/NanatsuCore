@@ -1,0 +1,48 @@
+[patcher] baseline verified: 0614265D665B6E60456D460255C1488377CAD1200AD6BD9444128D835FC28946
+[patcher] patched JRMCorePStats2: curTPLong (J) added, wire field is 64-bit
+[patcher] patched JRMCorePStats2$Handler: consumes 64-bit TP
+[patcher] patched JRMCoreH: curTPLong field + Stats2L sender
+[patcher] patched JRMCorePacHanC: handleStats2L (long) added
+[patcher] ComJrmctp: amount clamp neutralised, dead total-clamp store forced to 0
+[patcher] ComJrmctp: 3 command message(s) switched to Long.valueOf
+[patcher] ComJrmctp: confirmation messages report the 64-bit amount
+[patcher] patched ComJrmctp: /jrmctp add|take operate on the 64-bit balance + client HUD sync + usage text
+[patcher] patched JRMCoreComTickH: legacy migration seeds the balance, regen is 64-bit
+[patcher] JRMCorePacHanS.handleData: local 21 confirmed as the delta, 22 as the new total
+[patcher] patched JRMCorePacHanS.handleData: TP collect adds to the 64-bit balance
+[patcher] patched JRMCorePacHanS.handleData: 2 confirmation message(s) print the 64-bit balance
+[patcher] patched JRMCorePacHanS.handleData: 'gone wasted' claim suppressed (2 site(s))
+[patcher]   sync: handleUpgrade now pushes the 64-bit balance
+[patcher]   sync: handleChar now pushes the 64-bit balance
+[patcher]   sync: handleTick now pushes the 64-bit balance
+[patcher] patched JRMCorePacHanS.handleTick: deferred login sync
+[patcher] legacy write shim: 23 NBTTagCompound writes, 28 JRMCoreH.setInt writes
+[patcher] handleUpgrade: attribute cost is 64-bit, x1000 included
+[patcher] patched JRMCorePacHanS.handleStats3: single exit pushes the 64-bit balance
+[patcher] patched JinRyuu/JRMCore/JRMCorePacHanS.handleTech: 5 TP write(s) push the balance (tech)
+[patcher] patched JinRyuu/JRMCore/JRMCorePacHanS.handleQuad: 5 TP write(s) push the balance (quad)
+[patcher] patched JinRyuu/JRMCore/ComJrmcRacialSkill.func_71515_b: 1 TP write(s) push the balance (racial)
+[patcher] patched JinRyuu/JRMCore/ComJrmc.func_71515_b: 1 TP write(s) push the balance (cmd)
+[patcher] display read -> curTPLong: JinRyuu/JRMCore/JRMCoreGuiBars (2 site(s))
+[patcher] display read -> curTPLong: JinRyuu/JRMCore/JRMCoreGuiSCM (1 site(s))
+[patcher] display read -> curTPLong: JinRyuu/JRMCore/JRMCoreGuiScreen (6 site(s))
+[patcher] patched JRMCoreEH: login pushes the 64-bit TP to the client
+[patcher] classes rewritten: 9
+[patcher] runtime classes injected: 6
+[patcher] output written: build/staging/JRMCore-v1.3.51-bigtp-rebuild.jar (2568996 bytes)
+[patcher] output sha256: CDBCDD44BA1FAA15ED60A3CA5A5C9DC74040DAE62BD01331C56BF52C8D07219E
+[patcher] result: OK
+[patcher] baseline verified: 1711C81FB2258EB9A66E3301AB46F85C90F2248CC2733B1ED5103CADFDB5A60E
+[patcher] patched NPCDBC DBCData: TP write-back keeps the 64-bit authority
+[patcher] display read -> curTPLong: kamkeel/npcdbc/client/gui/dbc/StatSheetGui (1 site(s))
+[patcher] runtime classes injected: 6
+[patcher] output written: build/staging/npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar (5146415 bytes)
+[patcher] output sha256: F742A7D4A130FCA6423823B4600893A60139E49BD1BACC6B1311300286DE18ED
+[patcher] result: OK
+[patcher] baseline verified: BE8C849AB107B1126018BC5B0D0D254D751129F70F3349261F1469F0C220DC9D
+[patcher] Dragon Block C: no TP storage site; only the HUD read changes
+[patcher] display read -> curTPLong: JinRyuu/DragonBC/common/Gui/DBCTalkGui (25 site(s))
+[patcher] runtime not referenced by this jar; not injected
+[patcher] output written: build/staging/DragonBlockC-v1.4.85-bigtp-rebuild.jar (15177093 bytes)
+[patcher] output sha256: 3FDBF8C51CBA94B9C72777D55618154834995FCE5C25450BF7043138DD09C54E
+[patcher] result: OK

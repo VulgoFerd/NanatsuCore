@@ -1,0 +1,48 @@
+repo: https://github.com/VulgoFerd/NanatsuCore.git
+branch: master
+commit: 10b7a05a1f24a72db19e855aec0a4c9c5dd6b8f0
+commit_date: 2026-11-18 22:48:56 -0300
+commit_subject: chore: snapshot completo (BigTP 1.1.2, auditoria, ajustes NPCDBC mixins e estado de teste)
+dirty_entries: 310
+BIGTP_REBUILD_tracked_files: 0
+--- dirty (primeiras 40) ---
+ M AUDITORIA_DBC/BigTP_Test_Server/.mixin.out/audit/mixin_implementation_report.txt
+ M AUDITORIA_DBC/BigTP_Test_Server/config/jingames/dbc/forms/ultra_instinct.cfg
+ M AUDITORIA_DBC/BigTP_Test_Server/config/jinryuujrmcore.cfg
+ M AUDITORIA_DBC/BigTP_Test_Server/ops.json
+ M AUDITORIA_DBC/BigTP_Test_Server/usercache.json
+ D AUDITORIA_DBC/DragonBlockC-v1.4.85.jar
+ D AUDITORIA_DBC/JRMCore-v1.3.51-original.jar
+ M graphify-out/.graphify_build_state.json
+ M graphify-out/.graphify_labels.json
+ M graphify-out/.graphify_labels.json.sig
+ M graphify-out/.graphify_labels.pending.json
+ M graphify-out/GRAPH_REPORT.md
+ M graphify-out/cache/last_query_stamp
+ M graphify-out/cache/stat-index.json
+ M graphify-out/graph.html
+ M graphify-out/graph.json
+ M graphify-out/manifest.json
+ M nntdarkmp_testD/config/Schematica.cfg
+ M nntdarkmp_testD/config/Waila.cfg
+ M nntdarkmp_testD/config/ias.json
+ M nntdarkmp_testD/config/jinryuujrmcore.cfg
+ M nntdarkmp_testD/config/splash.properties
+ M nntdarkmp_testD/journeyMap/data/mp/localhost_0/DIM0/day/-1,-1.png
+ M nntdarkmp_testD/journeyMap/data/mp/localhost_0/DIM0/day/-1,0.png
+ M nntdarkmp_testD/journeyMap/data/mp/localhost_0/DIM0/day/0,-1.png
+ M nntdarkmp_testD/journeyMap/data/mp/localhost_0/DIM0/day/0,0.png
+ M nntdarkmp_testD/journeyMap/data/mp/localhost_0/DIM0/night/-1,-1.png
+ M nntdarkmp_testD/journeyMap/data/mp/localhost_0/DIM0/night/-1,0.png
+ M nntdarkmp_testD/journeyMap/data/mp/localhost_0/DIM0/night/0,-1.png
+ M nntdarkmp_testD/journeyMap/data/mp/localhost_0/DIM0/night/0,0.png
+ M nntdarkmp_testD/journeyMap/journeymap.log
+ M nntdarkmp_testD/mcdata/defaultconfigs
+ M nntdarkmp_testD/mcdata/defaultconfigs.json
+ D nntdarkmp_testD/mods/DragonBlockC-v1.4.85-bigtp-1.1.2.jar
+ D nntdarkmp_testD/mods/JRMCore-v1.3.51-bigtp-1.1.2.jar
+ D nntdarkmp_testD/mods/NPCDBC-v1.2.1-hotfix1-bigtp-1.1.2.jar
+?? AUDITORIA_DBC/BigTP_Test_Server/config/mixingasm/
+?? AUDITORIA_DBC/BigTP_Test_Server/config/unimixins.properties
+?? AUDITORIA_DBC/BigTP_Test_Server/usernamecache.json
+?? AUDITORIA_DBC/BigTP_Test_Server/world-20261124-220421.zip
