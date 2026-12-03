@@ -52,6 +52,15 @@ public final class TestRunner {
         runner.run("access: setCompat forwards other keys", TpAccessTests::setCompatForwards);
         runner.run("access: setCompat applies TP delta", TpAccessTests::setCompatAppliesDelta);
         runner.run("access: read above INT_MAX saturates", TpAccessTests::readIntSaturates);
+        runner.run("access: forget releases the tracked state",
+                TpAccessTests::forgetReleasesTrackedState);
+        runner.run("access: stale bookkeeping expires", TpAccessTests::staleStateExpires);
+        runner.run("log: enabled by default", BigTpLogTests::enabledByDefault);
+        runner.run("log: writes timestamped lines", BigTpLogTests::writesTimestampedLines);
+        runner.run("log: rotates at the size limit", BigTpLogTests::rotatesAtTheLimit);
+        runner.run("log: collapses repeated lines", BigTpLogTests::collapsesRepeatedLines);
+        runner.run("log: an unwritable path never throws",
+                BigTpLogTests::survivesAnUnwritablePath);
         runner.run("patch: both confirmation messages read the long balance",
                 bigtp.patcher.MessageRewriteTest::rewritesBothMessages);
         runner.run("patch: the delta stays on the int overload",

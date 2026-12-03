@@ -2,8 +2,8 @@ package bigtp.core;
 
 import JinRyuu.JRMCore.JRMCoreH;
 import net.minecraft.entity.player.EntityPlayer;
-import java.util.Set;
-
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.nbt.NBTTagCompound;
 
@@ -14,16 +14,89 @@ import net.minecraft.nbt.NBTTagCompound;
  * descriptors in this class are part of the patch contract and must not be renamed without
  * updating {@code TpPatcher}.
  *
- * <p>Threading: all methods are pure with respect to the supplied tag. Minecraft calls them
- * from the server thread; no shared mutable state is involved.
+ * <p>Threading: the tag methods are pure with respect to the supplied tag. Minecraft calls them
+ * from the server thread; the per-player resync bookkeeping is shared but keyed by
+ * {@link UUID} and only touched from that thread.
  */
 public final class TpAccess {
 
     /** Prefix of the legacy compound that stores player statistics. */
     public static final String PLAYER_COMPOUND = "pres";
 
-    /** Players that still need an initial 64-bit TP push to the client. */
-    private static final Set<EntityPlayer> PENDING_SYNC = ConcurrentHashMap.newKeySet();
+    /**
+     * Per-player resync bookkeeping.
+     *
+     * <p>Keyed by {@link UUID} on purpose. Keying by {@code EntityPlayer} kept a strong
+     * reference to every player that ever logged in: the maps grew for the whole uptime of the
+     * server and no player could be garbage collected after logout. Entries are also settled
+     * after {@link #STALE_MILLIS} without a tick, so a login that never comes back cannot
+     * accumulate forever. JRMCore has no logout event handler to hook, so expiry is the only
+     * cleanup that does not depend on patching a class that does not exist.
+     */
+    private static final class State {
+        int syncCalls;
+        int probeTicks;
+        boolean probeDone;
+        boolean pendingSync;
+        long lastSeen;
+    }
+
+    /** Entries that stopped ticking (player left) are settled after 10 minutes. */
+    private static final long STALE_MILLIS = 10L * 60L * 1000L;
+
+    /** Periodic calls between two sweeps of stale entries. */
+    private static final int SWEEP_EVERY = 512;
+
+    private static final Map<UUID, State> STATES = new ConcurrentHashMap<UUID, State>();
+
+    /** Periodic calls seen since the last sweep; server thread only. */
+    private static int sweeps;
+
+    /** Bookkeeping of one player, created on first use. */
+    private static State state(UUID id) {
+        State current = STATES.get(id);
+        if (current != null) {
+            return current;
+        }
+        State created = new State();
+        State raced = STATES.putIfAbsent(id, created);
+        return raced == null ? created : raced;
+    }
+
+    /**
+     * Settles the bookkeeping of players that stopped ticking.
+     *
+     * @return number of entries removed; used by tests and diagnostics
+     */
+    public static int expireStale(long now) {
+        int removed = 0;
+        for (Map.Entry<UUID, State> e : STATES.entrySet()) {
+            if (now - e.getValue().lastSeen > STALE_MILLIS
+                    && STATES.remove(e.getKey(), e.getValue())) {
+                removed++;
+            }
+        }
+        return removed;
+    }
+
+    /** Number of players with live bookkeeping; used by tests and diagnostics. */
+    public static int trackedPlayers() {
+        return STATES.size();
+    }
+
+    /** Drops all bookkeeping of a player (logout or disconnect). */
+    public static void forget(EntityPlayer player) {
+        if (player != null) {
+            forget(player.func_110124_au());
+        }
+    }
+
+    /** Drops all bookkeeping of one player id. */
+    public static void forget(UUID id) {
+        if (id != null) {
+            STATES.remove(id);
+        }
+    }
 
     static {
         // NBT conflicts found while reading TP are reported to bigtp-debug.log instead of
@@ -40,20 +113,14 @@ public final class TpAccess {
     }
 
     /**
-     * Appends a line to {@code bigtp-debug.log}.
+     * Appends a line to the diagnostic log.
      *
-     * <p>Only legacy TP writes call this, so the file stays small (a few lines per session).
-     * It is the ground truth for "did the server see the click, and with which balance?".
+     * <p>The ground truth for "did the server see the click, and with which balance?". The file
+     * used to be written without limit and without rotation; {@link BigTpLog} bounds it (rotation,
+     * collapsing of repeated lines, {@code -Dbigtp.log=0} to disable).
      */
     private static void debug(String message) {
-        try {
-            java.io.FileWriter w = new java.io.FileWriter("bigtp-debug.log", true);
-            w.write(new java.text.SimpleDateFormat("HH:mm:ss.SSS").format(new java.util.Date())
-                    + " " + message + System.lineSeparator());
-            w.close();
-        } catch (java.io.IOException ignored) {
-            // Diagnostics must never break gameplay.
-        }
+        BigTpLog.write(message);
     }
 
     // ---------------------------------------------------------------- tag based
@@ -182,10 +249,6 @@ public final class TpAccess {
         }
     }
 
-    /** Ticks already observed per player by the attribute probe (-1 = done). */
-    private static final java.util.Map<EntityPlayer, Integer> PROBE_TICKS =
-            new java.util.concurrent.ConcurrentHashMap<EntityPlayer, Integer>();
-
     /**
      * Diagnostic-only: replays an attribute upgrade a few seconds after login.
      *
@@ -199,16 +262,16 @@ public final class TpAccess {
         if (idx == null) {
             return;
         }
-        Integer seen = PROBE_TICKS.get(player);
-        int ticks = seen == null ? 0 : seen.intValue();
-        if (ticks < 0) {
+        State state = state(player.func_110124_au());
+        state.lastSeen = System.currentTimeMillis();
+        if (state.probeDone) {
             return;
         }
-        if (ticks < 200) {
-            PROBE_TICKS.put(player, ticks + 1);
+        if (state.probeTicks < 200) {
+            state.probeTicks++;
             return;
         }
-        PROBE_TICKS.put(player, -1);
+        state.probeDone = true;
         try {
             int b = Integer.parseInt(idx.trim());
             NBTTagCompound pres = pres(player);
@@ -345,20 +408,45 @@ public final class TpAccess {
 
     /** Marks a player for a one-shot 64-bit TP push on the next handleTick. */
     public static void flagForSync(EntityPlayer player) {
-        PENDING_SYNC.add(player);
+        if (player != null) {
+            flagForSync(player.func_110124_au());
+        }
+    }
+
+    /** Marks a player by id for a one-shot push (only the id is known). */
+    public static void flagForSync(UUID id) {
+        if (id == null) {
+            return;
+        }
+        State state = state(id);
+        state.pendingSync = true;
+        state.lastSeen = System.currentTimeMillis();
     }
 
     /** Pushes the 64-bit TP once for flagged players, then clears the flag. */
     public static void syncClientIfNeeded(EntityPlayer player) {
-        if (!PENDING_SYNC.remove(player)) {
+        if (player == null || !consumeSyncRequest(player.func_110124_au())) {
             return;
         }
         syncClient(player);
     }
 
-    /** Calls seen per player by the periodic resync. */
-    private static final java.util.Map<EntityPlayer, Integer> SYNC_TICKS =
-            new java.util.concurrent.ConcurrentHashMap<EntityPlayer, Integer>();
+    /** Consumes the pending push flag of a player id; true only once per login. */
+    public static boolean consumeSyncRequest(UUID id) {
+        if (id == null) {
+            return false;
+        }
+        State state = STATES.get(id);
+        if (state == null) {
+            return false;
+        }
+        state.lastSeen = System.currentTimeMillis();
+        if (!state.pendingSync) {
+            return false;
+        }
+        state.pendingSync = false;
+        return true;
+    }
 
     /**
      * Periodic resync driven by {@code JRMCoreComTickH.updatePlayersData}.
@@ -369,14 +457,24 @@ public final class TpAccess {
      * sync without depending on that timing.
      */
     public static void syncClientPeriodic(EntityPlayer player) {
-        Integer seen = SYNC_TICKS.get(player);
-        int n = seen == null ? 0 : seen.intValue();
-        SYNC_TICKS.put(player, n + 1);
+        if (player == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        State state = state(player.func_110124_au());
+        state.lastSeen = now;
+        int n = state.syncCalls++;
         if (n < 3) {
             debug("SYNCPERIODIC n=" + n + " tp=" + readP(player));
         }
         if (n < 100 || n % 40 == 0) {
             syncClient(player);
+        }
+        // A player that leaves never ticks again, so his entry would stay forever:
+        // settle the stale ones every few hundred calls instead of on logout, because
+        // JRMCore ships no PlayerLoggedOutEvent handler to hook.
+        if (++sweeps % SWEEP_EVERY == 0) {
+            expireStale(now);
         }
     }
 

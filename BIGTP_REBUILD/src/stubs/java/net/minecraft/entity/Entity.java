@@ -14,4 +14,9 @@ public class Entity {
     public NBTTagCompound getEntityData() {
         return entityData;
     }
+
+    /** Compile-time stub of {@code Entity.func_110124_au()} (the entity UUID). */
+    public java.util.UUID func_110124_au() {
+        throw new UnsupportedOperationException("stub");
+    }
 }
