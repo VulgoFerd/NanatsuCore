@@ -27,6 +27,28 @@ public final class TestRunner {
         runner.run("store: wrapped gain is rejected", TpStoreTests::wrappedGainRejected);
         runner.run("store: two tags stay isolated", TpStoreTests::isolation);
         runner.run("store: unrelated keys preserved", TpStoreTests::unrelatedKeysPreserved);
+        runner.run("migrate: jrmcTplong at 2^31", TpMigrationTests::legacyLongAtIntBoundary);
+        runner.run("migrate: jrmcTplong at 2^32", TpMigrationTests::legacyLongAbove32Bits);
+        runner.run("migrate: jrmcTplong at 9e18", TpMigrationTests::legacyLongNineQuintillion);
+        runner.run("migrate: jrmcTplong at Long.MAX", TpMigrationTests::legacyLongMax);
+        runner.run("migrate: jrmcTplong zero", TpMigrationTests::legacyLongZero);
+        runner.run("migrate: jrmcTplong negative", TpMigrationTests::legacyLongNegative);
+        runner.run("migrate: only jrmcTpint", TpMigrationTests::onlyMirror);
+        runner.run("migrate: only jrmcTp short", TpMigrationTests::onlyAncientShort);
+        runner.run("migrate: current authority wins over legacy long",
+                TpMigrationTests::authorityWinsOverLegacyLong);
+        runner.run("migrate: repeated migration is idempotent",
+                TpMigrationTests::migrationIsIdempotent);
+        runner.run("migrate: write and read after migration",
+                TpMigrationTests::writeAndReadAfterMigration);
+        runner.run("migrate: legacy long stays in sync for rollback",
+                TpMigrationTests::legacyLongStaysInSyncForRollback);
+        runner.run("migrate: wrong-typed jrmcTplong is rejected",
+                TpMigrationTests::wrongTypeLegacyLongIsRejected);
+        runner.run("migrate: wrong-typed jrmcTpL is rejected",
+                TpMigrationTests::wrongTypeAuthorityIsRejected);
+        runner.run("migrate: no diagnostic on a healthy save",
+                TpMigrationTests::diagnosticsSilentOnHealthyMigration);
         runner.run("access: setCompat forwards other keys", TpAccessTests::setCompatForwards);
         runner.run("access: setCompat applies TP delta", TpAccessTests::setCompatAppliesDelta);
         runner.run("access: read above INT_MAX saturates", TpAccessTests::readIntSaturates);

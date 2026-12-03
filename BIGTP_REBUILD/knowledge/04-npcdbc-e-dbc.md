@@ -93,7 +93,7 @@ de mixin presentes.
 |---|---|---|
 | `DuplicateModsFoundException` quando há dois JARs com o mesmo mod id | relatórios anteriores; logs de FML | **comprovado para aquelas execuções**; não é defeito do patch |
 | Mixins do NPCDBC precisam do JRMCore carregado antes | `FMLCorePluginContainsFMLMod` + pacotes `mixins/early` e `mixins/late` | **não testado** nesta execução |
-| Ordem de carregamento com `aa`-prefixed filename | usado no servidor antigo (`aaa_npcdbc-…`) para forçar ordem | **indício**; não revalidado |
+| Ordem de carregamento via prefixo `aaa_` no nome do arquivo | servidor antigo usava; `mcmod.info` do mod declara `dependencies: []` | **descartado**: prefixo no nome é só ordem alfabética do FML, não controle de ordem; e gera JAR duplicado na pasta `mods/` |
 
 O prefixo `aaa_` no nome do arquivo é uma prática de ordenação alfabética do FML. A nova
 implementação **não** renomeia arquivos e **não** depende disso.

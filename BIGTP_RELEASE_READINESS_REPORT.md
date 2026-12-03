@@ -22,7 +22,7 @@ evidência (carga, HUD, regressão completa).
 
 | # | Bloqueador | Severidade |
 |---|---|---|
-| B1 | Migração ignora a chave `jrmcTplong` da implementação anterior → todo TP acima de 2.147.483.647 é perdido no primeiro login (reproduzido: 9e18 → 2.147.483.647) | **Crítico — perda de dados** |
+| B1 | ~~Migração ignora a chave `jrmcTplong`~~ — **CORRIGIDO** na branch `fix/b1-jrmcTplong-migration` (precedência `jrmcTpL > jrmcTplong > jrmcTpint > jrmcTp`, migração explícita, ferramenta dry-run, 15 testes, JARs novos `b997…`/`770b…`). Ver `BIGTP_B1_FIX_REPORT.md`. | **Resolvido em código; smoke funcional em jogo pendente** |
 | B2 | Formato do pacote de estatísticas mudou de `int` para `long`; cliente sem o JAR novo dessincroniza | **Crítico — indisponibilidade** |
 | B3 | Nenhum teste de carga/TPS/MSPT, nenhum teste de longa duração, nenhum teste em outra máquina | **Crítico — sem evidência** |
 
@@ -65,13 +65,13 @@ próprio `BIGTP_REBUILD/` (untracked). Nenhuma alteração foi feita pelo audito
 
 | Arquivo | Bytes | SHA-256 |
 |---|---:|---|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.568.996 | `cdbcdd44ba1faa15ed60a3ca5a5c9dc74040dae62bd01331c56bf52c8d07219e` |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.571.742 | `b9971467cd324f8f3aa3346b471f25b8144af85d9c2cd3280d77480a73f73133` |
 | `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | 15.177.093 | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` |
-| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.146.415 | `f742a7d4a130fca6423823b4600893a60139e49bd1bacc6b1311300286de18ed` |
+| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.149.161 | `770b01460ce1e232a725c90b99494bc724a8faa7ddee845f579c1831fc347e98` |
 
-Os mesmos três hashes estão presentes em `AUDITORIA_DBC/BigTP_Test_Server/mods/` (NPCDBC renomeado
-para `aaa_npcdbc-...`) e em `nntdarkmp_testD/mods/`. Os JARs realmente carregados na sessão de teste
-são, byte a byte, os auditados.
+Os mesmos três hashes estão presentes em `AUDITORIA_DBC/BigTP_Test_Server/mods/` e em
+`nntdarkmp_testD/mods/`, **com os nomes originais dos arquivos**. Os JARs realmente carregados na
+sessão de teste são, byte a byte, os auditados.
 
 **JARs de entrada (originais preservados):**
 
@@ -217,7 +217,7 @@ tick** (perda do ganho, não do saldo). Isso é decisão consciente do projeto (
 | 7 | Logout / login | **PASS** | clientes conectaram/desconectaram 3× mantendo saldo |
 | 8 | Desligamento e reinício | **PASS** | kill + restart + login: saldo idêntico (§4.4) |
 | 9 | NBT ausente/inconsistente | **PASS** | tag vazia → 0; `jrmcTpint=-5` → 0 e espelho corrigido |
-| 10 | Migração de personagens existentes | **FAIL** | ver B1 — implementação anterior não é migrada |
+| 10 | Migração de personagens existentes | **PASS (offline)** | `jrmcTplong → jrmcTpL` recuperado integralmente em 8 saves reais (`migrados=6, valor_alterado=2, falhas=0`); `9e18` preservado. Ver `BIGTP_B1_FIX_REPORT.md` §4. |
 
 ### 4.2 Estrutura persistida (arquivo real do servidor)
 
@@ -259,7 +259,7 @@ sobrevive ao save.
   legados leem.
 - Valor negativo armazenado é normalizado para 0 (não corrompe, não propaga).
 
-### 4.6 B1 — Perda de TP na migração da implementação anterior (BLOQUEADOR)
+### 4.6 B1 — Perda de TP na migração da implementação anterior (CORRIGIDO — ver `BIGTP_B1_FIX_REPORT.md`)
 
 A implementação anterior presente neste repositório (`JRMCore-v1.3.51-bignum.jar` e a linhagem
 `artifacts/JRMCore-v1.3.51-tp-long-*.jar` / `AUDITORIA_DBC/bigtp/dist/1.1.x`) grava o saldo de 64
@@ -342,9 +342,11 @@ inteiro precisa ser redistribuído de uma vez.
 | Cliente sem arquivos residuais | **SIM** | `nntdarkmp_testE` criado do zero (mods+config+bin) |
 | Servidor de produção (número real de jogadores) | **NÃO** | desconhecido |
 
-**Requisitos reais mínimos observados:** Java 8 64-bit, os três JARs do BigTP **no cliente e no
-servidor**, e NPCDBC renomeado com prefixo `aaa_` para garantir ordem de carregamento no mods/ do
-servidor de teste.
+**Requisitos reais mínimos observados:** Java 8 64-bit e os três JARs do BigTP **no cliente e no
+servidor**, com os nomes originais dos arquivos. Renomear JAR com prefixo (`aaa_…`) **não** é
+requisito: prefixo de nome de arquivo é só ordenação alfabética do FML e não deve ser usado como
+controle de ordem. Antes de subir cliente ou servidor, conferir que cada pasta `mods/` tem **um único
+JAR por mod** (mesmo mod id/hash duplicado derruba o FML com `DuplicateModsFoundException`).
 
 ---
 
@@ -654,3 +656,22 @@ provavelmente aprovada com condições.
 - Commits/push: **não**
 - Mundo de produção usado: **não** (somente `AUDITORIA_DBC/BigTP_Test_Server`)
 - Todo artefato de evidência é reproduzível a partir dos comandos e caminhos citados.
+
+---
+
+## 17. ADDENDUM — Correção B1 (2026-11-26)
+
+B1 foi corrigido na branch `fix/b1-jrmcTplong-migration`. Detalhes completos em
+`BIGTP_B1_FIX_REPORT.md`. Resumo:
+
+- Precedência de leitura: `jrmcTpL → jrmcTplong → jrmcTpint → jrmcTp → 0`, com validação de
+  tipo NBT e diagnóstico em conflito.
+- `migrate()` explícito, idempotente, preserva a chave antiga para rollback.
+- `write()` sincroniza `jrmcTplong` apenas quando já existe como TAG_Long (mundos novos não
+  ganham a chave).
+- 15 testes novos; build `PASSED: 45, FAILED: 0`; verificadores `10 passed, 0 failed`.
+- Migração real de 8 playerdata: `migrados=6, valor_alterado=2, falhas=0`, `9e18` preservado.
+- Novos JARs: `b9971467…` (JRMCore), `770b0146…` (NPCDBC), `3fdbf8c5…` (DBC, inalterado).
+- Smoke test em jogo: linkage de runtime OK (sem erros de classe); login não completou por
+  timeout de handshake modded não relacionado ao BigTP (addon kamkeel). Veredito global continua
+  **NOT READY FOR PRODUCTION** (B2, B3 e demais bloqueadores intactos).

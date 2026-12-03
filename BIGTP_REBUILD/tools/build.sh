@@ -42,6 +42,7 @@ javac -nowarn --release 8 -d build/classes -cp build/stub-classes $(find src/mai
 javac -nowarn --release 8 -d build/patcher-classes -cp "$ASM" src/patcher/java/bigtp/patcher/*.java
 javac -nowarn --release 8 -d build/test-classes -cp "build/classes;build/stub-classes;build/patcher-classes;$ASM" $(find tests/java -name '*.java')
 javac -nowarn --release 8 -d build/tool-classes -cp "$ASM" tools/src/bigtp/scan/*.java
+javac -nowarn --release 8 -d build/tool-classes -cp "build/classes;$ASM" tools/src/bigtp/migrate/*.java
 
 echo "== 4/7 site inventory =="
 java -cp "build/tool-classes;$ASM" bigtp.scan.TpSiteScanner originals/JRMCore-v1.3.51-original.jar build/sites-jrmcore.tsv jrmcTpint

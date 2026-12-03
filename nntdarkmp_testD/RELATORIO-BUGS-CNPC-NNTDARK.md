@@ -17,13 +17,22 @@ Instância analisada: `C:\Users\Fernando\nntdarkmp` (cliente Forge 1.7.10, servi
 - **Impacto:** log SEVERE em toda inicialização; o jogo continua, mas encantamentos do CNPC+ podem não registrar corretamente.
 - **Fix:** trocar `EnchantStartId` para um slot livre (ex.: 199) e reiniciar.
 
-### 1.2 Crash de render de item nulo — "Rendering item" (2x em 24/08/2026)
-- **Evidência:** `crash-reports/crash-2026-08-24_21.09.56-client.txt` e `crash-2026-08-24_21.39.42-client.txt`
+### 1.2 Crash de render de item nulo — "Rendering item" (24/08/2026 e 03/12/2026)
+- **Evidência:** `crash-reports/crash-2026-08-24_21.09.56-client.txt`, `crash-2026-08-24_21.39.42-client.txt`
+  e `crash-2026-12-03_17.52.07-client.txt` — mesma pilha e mesmo `Item Type: null`.
   - NPE em `net.minecraft.item.ItemStack.func_77960_j(ItemStack.java:217)` no render da GUI criativa.
-  - Stack com `mixins.customnpcs.json:MixinItemStack`.
-- **Causa:** item nulo/corrompido (NBT) entrando no caminho de render do `MixinItemStack` do CNPC+ (GUI criativa). Mesmo caminho de render é usado pela GUI do trader (ver §2.2).
-- **Impacto:** crash puro do cliente ao renderizar slot vazio.
-- **Fix:** limpar a aba/`NEI` de itens com NBT corrompido; o wrapper do gerenciador de itens do CustomNPC+ deve estar deletado. Se recorrente, reportar no issue tracker.
+  - `Mixins in Stacktrace` mostra `mixins.customnpcs.json:MixinItemStack` aplicado em `net.minecraft.item.ItemStack`.
+- **Causa:** um `ItemStack` com `Item` nulo chega ao render vanilla (`RenderItem.renderItemIntoGUI`).
+  O `MixinItemStack` do CNPC+ **não** é o culpado: por `javap`, ele só declara `func_77942_o`/`func_77978_p`
+  e injeta `getAttributeTooltip` — não toca em `func_77960_j`.
+- **Pré-existente:** sim — os dois relatórios de 24/08/2026 são anteriores a qualquer JAR do rebuild
+  BigTP e têm a mesma pilha; a JBRA (`JBRA-Client-v1.6.52.jar`, de 2024) aparece só como renderer de
+  entidade no caminho, e não há nenhum frame de `bigtp.*`. Não é regressão do patch de TP.
+- **Impacto:** crash do cliente ao abrir/renderizar a aba de procura do inventário criativo.
+- **Fix:** não existe correção no nosso código; a origem é um `ItemStack` inválido na lista de itens
+  (combina com o `InstantiationException` de event bus no boot — mod que falha ao registrar item).
+  Mitigação simples: não usar a aba de procura do criativo e usar o NEI; se reproduzir, caçar o mod que
+  insere item com id inexistente. Correção definitiva só no mod de origem (ou com um guard no cliente).
 
 ### 1.3 Skin por URL falha com NPE — ImageBufferDownloadAlt (49+ ocorrências)
 - **Evidência:** logs (picos em 2026-08-27-1, 2026-09-03-1, 2026-09-09-1)

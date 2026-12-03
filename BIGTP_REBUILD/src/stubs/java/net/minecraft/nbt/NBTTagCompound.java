@@ -22,7 +22,11 @@ public class NBTTagCompound extends NBTBase {
     private final Map<String, Byte> types = new HashMap<String, Byte>();
 
     public NBTBase func_74781_a(String key) {
-        return values.containsKey(key) ? new NBTBase() : null;
+        if (!values.containsKey(key)) {
+            return null;
+        }
+        Byte type = types.get(key);
+        return new NBTBase(type == null ? TYPE_BYTE : type);
     }
 
     public boolean func_74764_b(String key) {
