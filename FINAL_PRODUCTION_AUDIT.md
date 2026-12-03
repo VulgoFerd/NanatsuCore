@@ -3,9 +3,9 @@
 **Data:** 2026-12-03
 **Escopo auditado:** `BIGTP_REBUILD/` (runtime `bigtp.core`, patcher, verificador, testes, JARs de `dist/`)
 **Commit de partida:** `9d8c668` (master após o merge do PR #1) e `044137a`
-**Natureza:** auditoria com correções de código comprovadas por suíte offlinee. **Nenhum teste em
-jogo foi executado nesta rodada**, nenhum JAR de produção foi substituído e nenhum save real foi
-alterado.
+**Natureza:** auditoria com correções comprovadas por suíte offline e por **teste em jogo** no
+servidor de teste (cópia) — ver `BIGTP_INGAME_SMOKE_TEST.md`. Nenhum JAR de produção foi
+substituído e nenhum save real foi alterado.
 
 ---
 
@@ -82,7 +82,24 @@ a ~1 MB em ~2 h na máquina de teste.
 
 ---
 
-## 4. Testes executados (offline, reais, reproduzíveis)
+## 4. Teste em jogo (2026-12-03) — resumo
+
+Servidor de teste (cópia) com os três JARs desta rodada e cliente `nntdarkmp_testD`:
+
+| Verificação | Resultado | Evidência |
+|---|---|---|
+| Servidor sobe, sem mods duplicados | **PASS** | `Done (3,594s)!`, `Done (2,349s)!` |
+| Login com `jrmcTpL = 899999920457555` | **PASS** | `SYNCPERIODIC tp=899999920457555` |
+| Playerdata intacto no login | **PASS** | SHA-256 igual ao backup |
+| Gasto de 1e9 TP | **PASS** | `TP take away 1000000000 success`; `Stats2Compat tp=899998920457555` |
+| `save-all` e reinício | **PASS** | `jrmcTpL = 899998920457555`; re-login com `SYNCPERIODIC tp=899998920457555` |
+| Colapso de linhas repetidas no log | **PASS** | `. linha anterior repetida 5x` |
+| Log limitado | **PASS (parcial)** | 74.836 bytes após 3 sessões; rotação em 1 MiB não disparou |
+| 3 ciclos de login | **PASS** | 18:50:37, 18:59:07, 19:05:34 |
+
+Detalhe completo em `BIGTP_INGAME_SMOKE_TEST.md`.
+
+## 5. Testes executados (offline, reais, reproduzíveis)
 
 `bash tools/build.sh` → `EXIT=0`
 
@@ -125,9 +142,10 @@ Nenhum desses JARs foi instalado em servidor ou cliente nesta auditoria.
 
 ## 6. O que NÃO foi validado (não inventar resultado)
 
-1. **Nenhum teste em jogo com os JARs desta rodada** — login, gasto, HUD, persistência e
-   sincronização não foram observados no Minecraft.
-2. **Nenhum teste de carga**: sem TPS/MSPT/CPU/GC/memória, sem número real de jogadores.
+1. **HUD e telas não inspecionados visualmente**; `handleTech`, `handleQuad`, `/jrmc accept` e
+   atributos não exercitados em jogo.
+2. **Nenhum teste de carga**: sem TPS/MSPT/CPU/GC/memória, sem número real de jogadores; só um
+   cliente foi usado (Cenário C com 2+ jogadores não executado).
 3. **Nenhuma sessão longa** (>30 min), portanto o efeito real da expiração de `State` e da rotação
    do log em uptime prolongado não foi medido.
 4. **HUD não inspecionada visualmente** (número de 19 dígitos, layout, barras).

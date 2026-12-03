@@ -41,19 +41,21 @@ O caminho de recompensa de minigame nasce no cliente (`JRMCorePacHanS.handleData
 `getMaxTP()` (2e9) por evento. Herdado do mod original, mas relevante num servidor público: um
 cliente modificado pode pedir até 2e9 por pacote. Não validado em rede.
 
-### R3 — Correção do vazamento de `EntityPlayer` validada só offline
+### R3 — Correção do vazamento de `EntityPlayer`
 
 Etapa 5 substituiu as chaves de `EntityPlayer` por `UUID` e adicionou expiração de 10 minutos
 (varredura a cada 512 chamadas periódicas), porque o JRMCore não tem handler de
-`PlayerLoggedOutEvent`. Evidência: 2 testes offline (`forget`, `expireStale`) + build. **Não
-verificado em jogo**: o mapa não crescer após vários ciclos de login/logout é conclusão que ainda
-depende de medição; sem ferramenta de inspeção no servidor, isso é pendência.
+`PlayerLoggedOutEvent`. Evidência: 2 testes offline (`forget`, `expireStale`) + build.
+Em jogo (2026-12-03): 3 ciclos de login do mesmo jogador sem erro e sem estado herdado —
+`SYNCPERIODIC tp` correto em cada um. **Pendente:** não há readout de `trackedPlayers()` no
+servidor, então "o mapa não cresce" ainda não foi medido em jogo, só em teste offline.
 
 ### R4 — Log com rotação testada só offline
 
 `BigTpLog` foi testado com arquivos temporários (rotação, colapso de repetidas, falha de escrita).
-Não verificado em jogo: `File.renameTo` no Windows dentro do processo do Minecraft, e a rotação em
-1 MiB com o log real de `setCompat`.
+Em jogo (2026-12-03): colapso de repetidas confirmado (`. linha anterior repetida 5x`) e arquivo
+em 74.836 bytes após 3 sessões. **Pendente:** a rotação em 1 MiB não chegou a disparar no jogo, e
+`File.renameTo` dentro do processo do Minecraft não foi observado.
 
 ## 3. Médios
 
