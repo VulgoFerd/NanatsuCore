@@ -23,8 +23,20 @@ Não testado: cliente antigo contra servidor novo (não há cliente antigo monta
 ### B3 — Ausência de evidência de carga e de sessão longa (CRÍTICO de evidência)
 
 Nenhuma medição de TPS, MSPT, CPU, RAM, GC ou sessão longa com o número de jogadores do servidor.
-O máximo já observado foi 2 jogadores, com os JARs anteriores a esta rodada. Plano em
-`MULTIPLAYER_LOAD_TEST.md`; status **NÃO EXECUTADO**.
+Em 2026-12-03, com os JARs desta rodada, só a **Etapa 1 (2 jogadores) rodou em parte**: 11 min 38 s
+com os dois online, depois amostragem válida com 1 jogador (20 TPS, MSPT 4,94–8,88 ms, RSS 1,93 GB,
+30 young GC / 0 full). **Não há número medido com 2 jogadores** (bug do amostrador naquela janela).
+As Etapas 2–5 (3/5/10/15/20 jogadores) estão **NÃO EXECUTADAS**: máquina de 15,3 GB/4 núcleos com
+2,26 GB livres para um 3º cliente. Detalhe e evidência em `MULTIPLAYER_LOAD_TEST.md`.
+
+### B4 — Cliente cai decodificando `S1DPacketEntityEffect` sob sincronização de TP
+
+Em 2026-12-03, dois clientes independentes encerraram sob `jrmctp` com
+`IndexOutOfBoundsException: readerIndex(9) + length(1) exceeds writerIndex(9)` no
+`S1DPacketEntityEffect.func_148837_a` (frame de 9 bytes, leitura do 10º). Repetido 2× (20:19:05 e
+20:22:04). **Causa não atribuída** — não se sabe se o servidor emitiu frame truncado durante a
+sincronização de TP ou se há incompatibilidade de efeito. Precisa de reprodução com captura no
+servidor antes de tratar como bug do mod. Evidência em `MULTIPLAYER_LOAD_TEST.md` §5.
 
 ## 2. Altos
 

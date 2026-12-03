@@ -1,17 +1,17 @@
 # Graph Report - NanatsuCore  (2026-12-03)
 
 ## Corpus Check
-- 296 files · ~15,402,635 words
+- 299 files · ~15,404,470 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 7907 file(s) not represented in the graph (top: .vertex 6384, .gz 331, .cfg 275)
+- Unclassified: 7910 file(s) not represented in the graph (top: .vertex 6384, .gz 332, .cfg 275)
 
 ## Summary
-- 2198 nodes · 5620 edges · 132 communities (39 shown, 93 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 183 edges (avg confidence: 0.85)
+- 2226 nodes · 5687 edges · 119 communities (44 shown, 75 thin omitted)
+- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 187 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `bf1898c1`
+- Built from commit: `fed724b0`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -31,13 +31,13 @@
 - task.py
 - ConversationModel
 - TPAlgoTest
-- run_eval.py
+- loadtest_stage.py
 - package_skill.py
 - MessageModel
 - ProjectModel
 - EntityPlayer
 - aggregate_benchmark.py
-- io
+- tree
 - cli.json
 - AUDITORIA_DBC/VerifyClasses.java
 - TpPatch
@@ -46,19 +46,20 @@
 - org.objectweb.asm.tree.AbstractInsnNode
 - instalar.ps1
 - NBTTagCompound
-- VerifyASM
+- validate-findings.test.cjs
 - ScanTP
 - interface
 - interface
 - InspectMethods.java
 - ClassDiff
 - ClassDiff
-- DumpMethod
+- collectUnitErrors
 - DiffDescriptors.java
 - artifacts/DumpMethod.java
+- validate-coverage-ledger.test.cjs
 - McTag
 - artifacts/VerifyClasses.java
-- FixMaxTP
+- .checkFieldInsn
 - evaluation.py
 - AUDITORIA_DBC/InspectPStats2.java
 - AUDITORIA_DBC/InspectTpSites.java
@@ -77,65 +78,54 @@
 - SiteRewriter
 - TpPatcher
 - TpNbt
-- TpUtil
+- NBTTagCompound
 - Fixture
 - VerifyJar
 - InjectedCallVerifier
-- TpPatcher.java
+- preflightJsonText
 - JRMCorePTpSync
 - VerifyBytecode
 - Harness
 - ReadResult
-- NBTTagInt
-- nbt_dump.py
+- .write
+- TpUtilTest.java
 - org.objectweb.asm.tree.ClassNode
 - server.mjs
 - FakeTag
+- io
 - NBTTagCompound
 - NBTTagCompound
 - VerifyJar
 - tools/nbt_dump.py
 - TpClientState
-- nbt_edit.py
+- Sites
 - RemapToSrg
 - ping
-- .gain
 - artifacts/InspectTpSites.java
 - MakeSrgJar
 - .tryCompute
 - PatchJRMCoreEH
-- NBTTagLong
 - Member
-- NBTTagCompound
+- TpUtil
 - PatchBig
 - HierarchyClassWriter
 - DumpM
 - HierarchyClassWriter
 - VerifyBytecode
-- org.objectweb.asm.Type
 - TpReport
 - ScanSites
 - NBTTagCompound
 - Sites
 - TpShapes
 - .writeChecked
-- TestRunner
 - DebugMethodFull
 - TpShapes
 - AuditPatched
 - check_mods_duplicados.sh
 - JarHierarchy
-- TpReport
 - .deleteDir
 - artifacts/InspectPStats2.java
-- ScanLdc
-- DumpRefs
 - build.sh
-- AnalyzeClass
-- DumpRefs
-- .read
-- .read
-- .read
 
 ## God Nodes (most connected - your core abstractions)
 1. `NBTTagCompound` - 82 edges
@@ -164,19 +154,23 @@
 ## Import Cycles
 - None detected.
 
-## Communities (132 total, 93 thin omitted)
+## Communities (119 total, 75 thin omitted)
+
+### Community 0 - "classreader"
+Cohesion: 0.06
+Nodes (11): DumpRefs, FixMaxTP, MemberRefs, Assert, AnalyzeClass, DumpMethod, DumpRefs, InspectClass (+3 more)
 
 ### Community 1 - "validate-coverage-ledger.cjs"
-Cohesion: 0.06
-Nodes (65): ATTEMPT_FIELDS, ATTEMPT_STATUSES, canonicalCoverageId(), collectUnitErrors(), createErrorList(), encodeCanonicalRef(), escapeUnsafeDiagnosticCharacters(), fs (+57 more)
+Cohesion: 0.12
+Nodes (22): ATTEMPT_FIELDS, ATTEMPT_STATUSES, createErrorList(), fs, hasOwn(), hasValidSemanticFields(), hasValidUnicodeScalarValues(), hasVisibleProse() (+14 more)
 
 ### Community 2 - "validate-findings.cjs"
-Cohesion: 0.06
-Nodes (54): canonicalKey(), append(), encode(), codePointLength(), collect(), collectDataLimitErrors(), collectFindingSemanticErrors(), collectSchemaErrors() (+46 more)
+Cohesion: 0.10
+Nodes (40): canonicalKey(), append(), encode(), codePointLength(), collect(), collectDataLimitErrors(), collectFindingSemanticErrors(), collectSchemaErrors() (+32 more)
 
 ### Community 3 - "evaluation.py"
-Cohesion: 0.08
-Nodes (5): create_connection(), MCPConnection, MCPConnectionHTTP, MCPConnectionSSE, MCPConnectionStdio
+Cohesion: 0.07
+Nodes (4): MCPConnection, MCPConnectionHTTP, MCPConnectionSSE, MCPConnectionStdio
 
 ### Community 5 - "TpPatch"
 Cohesion: 0.08
@@ -187,40 +181,36 @@ Cohesion: 0.08
 Nodes (3): HierarchyClassWriter, Replacement, TpPatch
 
 ### Community 7 - "generate_review.py"
-Cohesion: 0.12
-Nodes (9): build_run(), embed_file(), find_runs(), _find_runs_recursive(), generate_html(), get_mime_type(), load_previous_iteration(), main() (+1 more)
-
-### Community 8 - "JRMCoreH"
-Cohesion: 0.09
-Nodes (3): JRMCoreH, AttributeCost, JRMCoreH
+Cohesion: 0.11
+Nodes (10): build_run(), embed_file(), find_runs(), _find_runs_recursive(), generate_html(), get_mime_type(), _kill_port(), load_previous_iteration() (+2 more)
 
 ### Community 9 - "run_loop.py"
-Cohesion: 0.10
-Nodes (10): libs(), generate_html(), main(), _call_claude(), improve_description(), main(), main(), run_loop() (+2 more)
+Cohesion: 0.08
+Nodes (13): generate_html(), main(), _call_claude(), improve_description(), main(), find_project_root(), main(), run_eval() (+5 more)
 
 ### Community 12 - "task.py"
 Cohesion: 0.18
 Nodes (3): Task, TaskModel, TaskStatus
 
-### Community 15 - "run_eval.py"
-Cohesion: 0.18
-Nodes (5): _kill_port(), find_project_root(), main(), run_eval(), run_single_query()
+### Community 15 - "loadtest_stage.py"
+Cohesion: 0.13
+Nodes (10): gc_window(), main(), _num(), parse_tps(), players_online(), PROCESS_MEMORY_COUNTERS, rss_mb(), server_pid() (+2 more)
 
 ### Community 16 - "package_skill.py"
 Cohesion: 0.17
 Nodes (4): main(), package_skill(), should_exclude(), validate_skill()
 
 ### Community 19 - "EntityPlayer"
-Cohesion: 0.15
-Nodes (3): EntityPlayer, State, TpAccess
+Cohesion: 0.11
+Nodes (4): EntityPlayer, State, TpAccess, TpAccessTests
 
 ### Community 20 - "aggregate_benchmark.py"
-Cohesion: 0.20
-Nodes (6): aggregate_results(), calculate_stats(), generate_benchmark(), generate_markdown(), load_run_results(), main()
+Cohesion: 0.16
+Nodes (7): libs(), aggregate_results(), calculate_stats(), generate_benchmark(), generate_markdown(), load_run_results(), main()
 
-### Community 21 - "io"
-Cohesion: 0.07
-Nodes (11): FindStats2Refs, InspectChain, AuditCurTp, DumpIdx, ScanJrmcTpint, FindStats2Refs, InspectChain, BuildMinimalHierarchy (+3 more)
+### Community 21 - "tree"
+Cohesion: 0.10
+Nodes (7): FindStats2Refs, InspectChain, DumpIdx, ScanJrmcTpint, FindStats2Refs, InspectChain, ExtractMethod
 
 ### Community 22 - "cli.json"
 Cohesion: 0.18
@@ -235,8 +225,12 @@ Cohesion: 0.06
 Nodes (11): MigrationAudit, NumericAudit, Tag, Diagnostics, TpStore, FakeTag, TpMigrationTests, TpStore.Diagnostics (+3 more)
 
 ### Community 31 - "NBTTagCompound"
-Cohesion: 0.11
-Nodes (8): Entity, warn(), Entity, EntityPlayer, JRMCoreH, Entity, EntityPlayer, NBTTagCompound
+Cohesion: 0.08
+Nodes (9): JRMCoreH, Entity, warn(), Entity, EntityPlayer, JRMCoreH, Entity, EntityPlayer (+1 more)
+
+### Community 32 - "validate-findings.test.cjs"
+Cohesion: 0.12
+Nodes (14): assert, confirmed(), evidence(), fs, needsValidation(), os, path, producerShapedFindings() (+6 more)
 
 ### Community 34 - "interface"
 Cohesion: 0.33
@@ -246,9 +240,17 @@ Nodes (5): interface, display_name, short_description, policy, allow_implicit_in
 Cohesion: 0.33
 Nodes (5): interface, display_name, short_description, policy, allow_implicit_invocation
 
+### Community 39 - "collectUnitErrors"
+Cohesion: 0.25
+Nodes (20): canonicalCoverageId(), collectUnitErrors(), encodeCanonicalRef(), escapeUnsafeDiagnosticCharacters(), isCanonicalRef(), isObject(), isOwnedArtifactPath(), isSafeAgentId() (+12 more)
+
+### Community 42 - "validate-coverage-ledger.test.cjs"
+Cohesion: 0.12
+Nodes (12): LIMITS, archivedAttempt(), assert, fs, localCheck(), os, path, sourceCheck() (+4 more)
+
 ### Community 46 - "evaluation.py"
-Cohesion: 0.15
-Nodes (8): agent_loop(), evaluate_single_task(), extract_xml_content(), main(), parse_env_vars(), parse_evaluation_file(), parse_headers(), run_evaluation()
+Cohesion: 0.14
+Nodes (9): create_connection(), agent_loop(), evaluate_single_task(), extract_xml_content(), main(), parse_env_vars(), parse_evaluation_file(), parse_headers() (+1 more)
 
 ### Community 49 - "interface"
 Cohesion: 0.50
@@ -257,6 +259,10 @@ Nodes (3): interface, display_name, short_description
 ### Community 58 - "FullTpAudit"
 Cohesion: 0.09
 Nodes (6): FullTpAudit, Comparator<Row>, Row, Row, TpSiteScan, Comparator<Row>
+
+### Community 59 - "org.objectweb.asm.Type"
+Cohesion: 0.10
+Nodes (3): DiagFlow, DiagVerifier, ResolverVerifier
 
 ### Community 60 - "OffsetMethodVisitor"
 Cohesion: 0.10
@@ -267,7 +273,7 @@ Cohesion: 0.12
 Nodes (5): OpcodeNames, Insn, MethodCollector, SiteCollector, TpSiteScanner
 
 ### Community 62 - "PlayerdataMigration"
-Cohesion: 0.16
+Cohesion: 0.18
 Nodes (3): CompoundTag, Node, PlayerdataMigration
 
 ### Community 64 - "SiteRewriter"
@@ -275,72 +281,76 @@ Cohesion: 0.11
 Nodes (12): Semantica, READ, STATE_LOCAL_READ, STATE_LOCAL_WRITE, STATE_NETWORK_READ, UNKNOWN, WRITE_ABS, WRITE_COMPLEX (+4 more)
 
 ### Community 65 - "TpPatcher"
-Cohesion: 0.13
+Cohesion: 0.11
 Nodes (3): RoundTrip, ClassWriter, TpPatcher
 
 ### Community 70 - "InjectedCallVerifier"
 Cohesion: 0.18
 Nodes (3): InjectedCall, InjectedCallVerifier, TargetMethod
 
+### Community 71 - "preflightJsonText"
+Cohesion: 0.40
+Nodes (11): JsonStructureError, preflightJsonText(), beginContainer(), beginString(), beginValue(), closeContainer(), countValue(), currentContainer() (+3 more)
+
 ### Community 72 - "JRMCorePTpSync"
 Cohesion: 0.11
 Nodes (6): JRMCorePTpSync, JRMCorePTpSyncHandler, IMessage, ByteBuf, PD, EntityPlayerMP
 
 ### Community 74 - "Harness"
-Cohesion: 0.17
+Cohesion: 0.19
 Nodes (5): Harness, TestRunner, TpLogicTest, TpNbtTest, TpUtilTest
 
 ### Community 75 - "ReadResult"
-Cohesion: 0.09
-Nodes (11): Status, ABSENT, INT_KEY_LONG, INT_LEGACY, INVALID_TYPE, LONG, LONG_KEY_INT, NEGATIVE_STORED (+3 more)
-
-### Community 77 - "nbt_dump.py"
-Cohesion: 0.42
-Nodes (11): f4(), f8(), find(), i1(), i2(), i4(), i8(), payload() (+3 more)
+Cohesion: 0.12
+Nodes (10): ReadResult, Status, ABSENT, INT_KEY_LONG, INT_LEGACY, INVALID_TYPE, LONG, LONG_KEY_INT (+2 more)
 
 ### Community 79 - "server.mjs"
 Cohesion: 0.31
 Nodes (8): fail(), handle(), pong(), reply(), rl, send(), STARTED_AT, TOOLS
+
+### Community 82 - "io"
+Cohesion: 0.09
+Nodes (5): VerifyASM, AuditCurTp, BuildMinimalHierarchy, FindField, TestHierarchy
 
 ### Community 84 - "NBTTagCompound"
 Cohesion: 0.20
 Nodes (8): Result, Status, INSUFFICIENT, NEGATIVE_AMOUNT, NEGATIVE_VALUE, OK, OVERFLOW, TpLogic
 
 ### Community 86 - "tools/nbt_dump.py"
-Cohesion: 0.37
-Nodes (11): f4(), f8(), i1(), i2(), i4(), i8(), payload(), s() (+3 more)
-
-### Community 88 - "nbt_edit.py"
-Cohesion: 0.40
-Nodes (4): main(), Node, read_payload(), write_payload()
+Cohesion: 0.14
+Nodes (26): f4(), f8(), i1(), i2(), i4(), i8(), payload(), s() (+18 more)
 
 ### Community 99 - "PatchBig"
 Cohesion: 0.09
 Nodes (7): SafeClassWriter, FrameCheck, ClassWriter, PatchBig, PatchBig, SafeClassWriter, SafeClassWriter
 
+### Community 103 - "VerifyBytecode"
+Cohesion: 0.21
+Nodes (4): Case, TestRunner, VerifyBytecode, ClassWriter
+
 ### Community 108 - "NBTTagCompound"
-Cohesion: 0.07
-Nodes (4): NBTBase, NBTBase, NBTTagCompound, TpAccessTests
+Cohesion: 0.06
+Nodes (5): NBTBase, NBTTagInt, NBTTagLong, NBTBase, NBTTagCompound
 
 ## Knowledge Gaps
 - **21 isolated node(s):** `OK`, `NEGATIVE_VALUE`, `NEGATIVE_AMOUNT`, `INSUFFICIENT`, `OVERFLOW` (+16 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 428 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **93 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 436 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **75 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `NBTTagCompound` connect `NBTTagCompound` to `TpNbt`, `TpUtil`, `JRMCorePTpSync`, `JRMCoreH`, `tools/VerifyJar.java`, `McTag`, `NBTTagCompound`, `.writeChecked`, `NBTTagCompound`, `EntityPlayer`, `.gain`, `NBTTagCompound`?**
-  _High betweenness centrality (0.123) - this node is a cross-community bridge._
+- **Why does `NBTTagCompound` connect `NBTTagCompound` to `classreader`, `TpNbt`, `TpUtil`, `JRMCorePTpSync`, `JRMCoreH`, `ReadResult`, `NBTTagCompound`, `McTag`, `.writeChecked`, `EntityPlayer`, `NBTTagCompound`, `NBTTagCompound`?**
+  _High betweenness centrality (0.118) - this node is a cross-community bridge._
 - **What connects `OK`, `NEGATIVE_VALUE`, `NEGATIVE_AMOUNT` to the rest of the system?**
   _21 weakly-connected nodes found - possible missing edges._
+- **Should `classreader` be split into smaller, more focused modules?**
+  _Cohesion score 0.061361174037230376 - nodes in this community are weakly interconnected._
+- **Why does `VerifyJar` connect `VerifyJar` to `classreader`, `Member`, `org.objectweb.asm.Type`, `.checkFieldInsn`?**
+  _High betweenness centrality (0.077) - this node is a cross-community bridge._
 - **Should `validate-coverage-ledger.cjs` be split into smaller, more focused modules?**
-  _Cohesion score 0.06354642313546423 - nodes in this community are weakly interconnected._
-- **Why does `VerifyJar` connect `VerifyJar` to `classreader`, `Member`, `org.objectweb.asm.Type`?**
-  _High betweenness centrality (0.074) - this node is a cross-community bridge._
+  _Cohesion score 0.12318840579710146 - nodes in this community are weakly interconnected._
+- **Why does `TpPatch` connect `TpPatch` to `classreader`?**
+  _High betweenness centrality (0.053) - this node is a cross-community bridge._
 - **Should `validate-findings.cjs` be split into smaller, more focused modules?**
-  _Cohesion score 0.05789235639981909 - nodes in this community are weakly interconnected._
-- **Why does `TpPatch` connect `TpPatch` to `tools/VerifyJar.java`?**
-  _High betweenness centrality (0.060) - this node is a cross-community bridge._
-- **Should `evaluation.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.0761904761904762 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.09513742071881606 - nodes in this community are weakly interconnected._

@@ -1,87 +1,160 @@
-# Teste de carga multiplayer — plano e estado
+# Teste de carga multiplayer — execução e resultado
 
-**Estado: NÃO EXECUTADO nesta rodada.** Os cenários funcionais A, B e **C (dois clientes,
-`VulgoFerd` e `Auditor2`, com ganho e gasto)** foram executados em 2026-12-03 — ver
-`BIGTP_INGAME_SMOKE_TEST.md`. O que segue não executado é o teste de carga progressivo
-(5/10/15/20 jogadores) com medição de TPS/MSPT/CPU/RAM/GC.
-Não existe, até esta data, nenhuma medição de TPS, MSPT, CPU, RAM, GC ou latência de TP com o
-número de jogadores do servidor. O máximo já observado foi **2 jogadores simultâneos** numa sessão de
-teste (evidência de 2026-11-25, com os JARs anteriores a esta rodada). Nenhuma afirmação de
-capacidade multiplayer é feita aqui.
+**Executado em 2026-12-03, 20:03–20:31 (servidor de teste `AUDITORIA_DBC/BigTP_Test_Server`).**
+
+Resultado em uma linha: **só a Etapa 1 (2 jogadores) rodou, e em parte.** A janela com os dois
+jogadores online durou 11 min 38 s, mas o amostrador estava com bug de parser nesse trecho; depois da
+correção, a amostragem válida foi com 1 jogador (20 TPS, MSPT 4,94–8,88 ms). **Os dois clientes
+caíram sozinhos** com a mesma exceção de rede sob sincronização de TP. As Etapas 2 a 5 **não foram
+executadas** (limite da máquina e crash reproduzido).
+
+Nada de teste unitário, simulação ou teste automatizado é apresentado aqui como multiplayer real.
 
 ---
 
-## 1. Ambiente necessário
+## 1. Ambiente e método
 
 | Item | Valor |
 |---|---|
-| Servidor | `AUDITORIA_DBC/BigTP_Test_Server` (**cópia**, nunca o mundo de produção) |
-| JARs | `JRMCore c4b62f3e…`, `npcdbc 5ae7b85e…`, `DBC 3fdbf8c5…` |
-| Java | Oracle JRE 1.8.0_503 64-bit (mesma JVM de execução do jogo) |
-| Memória do servidor | `-Xmx2G -Xms1G` (ponto de partida; registrar se precisar subir) |
-| Porta | 25565, `online-mode=false`, `max-players` ≥ número testado |
-| Clientes | instâncias independentes com os três JARs, `-Xmx1536M -Xms1024M` |
-| Mundo | cópia de `world/` + `world/playerdata/` de um save aprovado, com backup zipado antes |
+| Servidor | cópia `AUDITORIA_DBC/BigTP_Test_Server` (`online-mode=false`, `max-players=20`) |
+| JARs | `JRMCore 044f9fa2…` (2.574.669 B), `npcdbc d64f9b2d…` (5.152.088 B), `DBC 3fdbf8c5…` |
+| Java | JRE 1.8.0_503 64-bit (mesma JVM de execução) |
+| Servidor JVM | `-Xmx2G -Xms1G -XX:+PrintGCDetails -XX:+PrintGCApplicationStoppedTime -Xloggc:logs/gc-loadtest.log` |
+| Clientes | `-Xmx1024M -Xms256M`, gameDir `nntdarkmp_testD`, render distance 6, 40 fps |
+| Máquina | Windows 10 Pro, 4 núcleos lógicos, 14,9 GB RAM (livre no início: 6,9 GB) |
+| Amostragem | RCON 25575: `forge tps` (15 s), `list` (15 s), RSS do processo (15 s), GC pelo log |
+| Carga | RCON `jrmctp 1000000 <jogador>` a cada 30 s em cada jogador |
+| Pré-requisito | `check_mods_duplicados.sh`: 5 pastas `mods/`, nenhuma duplicata |
 
-Pré-requisito obrigatório antes de subir:
+`forge tps` responde no locale pt-BR (`Dim 0 : Mean tick time: 16,576 ms`), então o amostrador
+converte vírgula decimal. O RSS é do processo java cujo *command line* contém `forge-1.7.10`, escolhido
+pelo maior `WorkingSetSize` (o lançador cria processos auxiliares pequenos com a mesma linha de comando).
 
+Scripts: `AUDITORIA_FINAL/tools/rcon.py`, `AUDITORIA_FINAL/tools/loadtest_stage.py`
+(por etapa: CSV em `BIGTP_REBUILD/logs/loadtest-<tag>.csv` e resumo com GC no console).
+
+**Alterações de configuração feitas e revertidas ao final:** `enable-rcon=true` + `rcon.port=25575` +
+`rcon.password` no `server.properties` da cópia (backup `server.properties.bak-loadtest`), e
+`renderDistance:6`/`maxFps:40` no `nntdarkmp_testD/options.txt` (backup `.bak-loadtest`). Ambos
+restaurados; nenhum JAR do servidor de produção foi tocado.
+
+---
+
+## 2. Etapas
+
+| Etapa | Jogadores | Estado | Duração efetiva | Motivo |
+|---|---:|---|---|---|
+| 1 | 2 | **PARCIAL** | 11 min 38 s com 2 online (20:07:27–20:19:05); amostragem válida só com 1→0 jogador | os 2 clientes caíram durante a etapa (§4) |
+| 2 | 3 | **NÃO EXECUTADA** | — | crash dos clientes reproduzido + RAM livre 2,26 GB (§3) |
+| 3 | 5 | **NÃO EXECUTADA** | — | limite da máquina (§3) |
+| 4 | 10 | **NÃO EXECUTADA** | — | limite da máquina (§3) |
+| 5 | 15/20 | **NÃO EXECUTADA** | — | limite da máquina (§3) |
+
+Entradas registradas no servidor: `Auditor2 logged in` 20:07:24, `VulgoFerd logged in` 20:07:27.
+Saídas: `VulgoFerd` 20:19:05 (crash do cliente), `Auditor2` 20:22:04 (crash do cliente). O servidor
+ficou de pé durante toda a etapa, sem kick e sem exceção.
+
+## 3. Limite de máquina (por que 3+ não foi executado)
+
+| Medida | Valor |
+|---|---:|
+| RAM total | 14,9 GB (15,3 GiB) |
+| RAM livre com servidor + 2 clientes | **2,26 GB** |
+| RSS do servidor | 1,87–1,93 GB (`-Xmx2G`) |
+| RSS por cliente | 1,06 GB e 2,02 GB (`-Xmx1024M`, é o limite real do cliente) |
+| Núcleos lógicos | 4 |
+
+Um terceiro cliente real (1–2 GB de working set) mais o servidor (1,9 GB) não cabe nos 2,26 GB livres
+sem paginação/OOM — o próprio usuário relatou que a máquina “mal aguenta 3 abertos ao mesmo tempo”.
+Por isso as Etapas 2–5 estão **NÃO EXECUTADAS**, e não “passaram”. Alternativa para executá-las:
+servidor de homologação em outra máquina (§6).
+
+## 4. Métricas medidas — Etapa 1
+
+### 4.1 Janela com 2 jogadores (20:07:27–20:19:05, 11 min 38 s)
+
+**Sem amostras numéricas válidas.** O primeiro amostrador usava regex do formato `en_US`
+(`Dim 0 (overworld)`) e devolveu dimensões vazias nesse intervalo; a correção do parser só entrou
+depois. A evidência dessa janela é o log do servidor (logins/TP a cada 30 s) e o trecho de GC de
+20:09–20:23, que cobre o fim dessa janela junto com o início da seguinte. **Não há TPS/MSPT medido
+com 2 jogadores** — não preencher este número por inferência.
+
+### 4.2 Amostragem válida (20:22–20:30, 1 jogador, 33 amostras)
+
+| Métrica | Valor |
+|---|---|
+| Jogadores online observados | 1 (7 amostras) e 0 (26 amostras) |
+| TPS overworld | **20,000** em todas as amostras |
+| MSPT overworld (1 jogador) | **4,94 / 6,70 / 8,88 ms** (mín./média/máx.) |
+| MSPT `Overall` (bruto) | 6,84–8,33 ms |
+| RSS do servidor | **1.927,3–1.928,4 MB** (estável) |
+| Duração amostrada | 480 s |
+
+### 4.3 GC e heap — janela 20:09–20:23 do log de GC
+
+| Métrica | Valor |
+|---|---|
+| Coletas young | **30** |
+| Coletas full | **0** |
+| Pausas stop-the-world | 389 (safepoints, inclui RCON/log) |
+| Soma das pausas | 4,53 s |
+| Pausa máxima | **2,405 s** (1 evento; não atribuído) |
+| Heap após GC (máx.) | 346 MB de 1.309 MB |
+
+- Jovem típica: `PSYoungGen 405508K->21331K(484352K)`, `0,0146 s` de pausa.
+- CPU por processo **não foi medida** nesta execução (sem coletor de CPU); não há número a reportar.
+
+### 4.4 Erros
+
+| Onde | Ocorrências | Detalhe |
+|---|---:|---|
+| Servidor, durante a etapa | **0** | as 17 linhas com `Exception/ERROR` em `logs/loadtest-server.log` são todas do boot (mixin/classpath, antes de `Done (2,187s)`) |
+| Servidor, `last_run.log` | 23 | todas de 17:52 (sessão anterior), desconexão de `LPZ_LuiiziinNN` |
+| Clientes | **2 crashes** | mesma exceção, às 20:19:05 e 20:22:04 — ver §5 |
+| `bigtp-debug.log` | sem exceção | só `setCompat`/`SYNCPERIODIC` |
+| `bigtp-debug.log` tamanho | 208 KB | rotação em 1 MiB **não disparou** |
+
+---
+
+## 5. Achado do teste: cliente cai decodificando `S1DPacketEntityEffect`
+
+Os dois clientes encerraram sozinhos, cada um sob sincronização de TP (`jrmctp`), com a mesma pilha:
+
+```text
+[Netty Client IO #x/ERROR]: NetworkDispatcher exception
+io.netty.handler.codec.DecoderException: java.lang.IndexOutOfBoundsException:
+  readerIndex(9) + length(1) exceeds writerIndex(9): UnpooledHeapByteBuf(ridx: 9, widx: 9, cap: 9)
+    at net.minecraft.network.PacketBuffer.readByte(SourceFile:496)
+    at net.minecraft.network.play.server.S1DPacketEntityEffect.func_148837_a(SourceFile:37)
+    at net.minecraft.util.MessageDeserializer.decode(SourceFile:40)
 ```
-bash BIGTP_REBUILD/tools/check_mods_duplicados.sh
-```
 
-Cada pasta `mods/` precisa ter **um único JAR por mod** (mesmo mod id, mesmo nome ou mesmo SHA-256
-derruba o FML com `DuplicateModsFoundException`).
+- O buffer do pacote tinha **9 bytes** e o decodificador tentou ler o 10º — frame truncado/desalinhado.
+- Repetido em **dois clientes independentes**, em momentos diferentes (20:19:05 e 20:22:04), ambos logo
+  após alteração de TP. Não ocorreu antes do início dos comandos de carga.
+- **Causa não atribuída.** Não é possível afirmar daqui se o frame veio truncado do servidor (escrita de
+  pacote fora da thread do Netty durante a sincronização de TP) ou de incompatibilidade de efeito. Precisa
+  de reprodução com captura do lado do servidor (por exemplo, log de pacotes de efeito) antes de tratar
+  como bug do mod.
+- Registrado como **B4** em `REMAINING_RISKS.md`.
 
----
-
-## 2. Etapas progressivas
-
-| Etapa | Jogadores | Duração | Métricas obrigatórias |
-|---|---:|---|---|
-| 1 | 2 | 10 min | TPS, MSPT, CPU, RAM, GC, erros, tempo de sync, crescimento do log |
-| 2 | 5 | 15 min | idem + login/logout no meio |
-| 3 | 10 | 20 min | idem + reincidência de login/logout |
-| 4 | 15 | 20 min | idem + `save-all` sob carga |
-| 5 | 20 (se o servidor suportar) | 20 min | idem |
-
-Registrar por etapa:
-
-- TPS e MSPT (`/forge tps` com console aberto ou leitura no log);
-- uso de CPU, memória do processo e frequência de GC;
-- erros/exceções no `last_run.log` e no `bigtp-debug.log`;
-- tempo de sincronização de TP no login (`SYNCPERIODIC`) e após gasto (`SPENDSYNC`);
-- tamanho de `bigtp-debug.log` e, se passar de 1 MiB, existência de `bigtp-debug.old.log`;
-- comportamento de login e logout simultâneo (dois clientes entrando/saindo na mesma janela).
+Crash anterior do cliente (17:52, `Rendering item`, `ItemStack.func_77960_j`) é de GUI de inventário
+criativo e **não** tem relação com este teste.
 
 ---
 
-## 3. Cenários funcionais a exercitar (independentes da carga)
+## 6. Para executar 3–20 jogadores
 
-- **A — TP acima de 2^31**: carregar jogador com TP `9.999.999.999`, confirmar no servidor, gastar,
-  confirmar no cliente, salvar, reiniciar e reabrir.
-- **B — Migração**: playerdata antigo com `jrmcTplong`, backup, migração com
-  `PlayerdataMigration --in <origem> --out <destino> --apply`, login, conferência do saldo.
-- **C — Multiplayer**: dois ou mais jogadores com ganho e gasto simultâneos, reconexão, persistência
-  independente.
-- **D — Sessão longa**: ≥ 2 h de uptime com login/logout alternado; monitorar memória e log.
-- **E — Reconexões**: 20 ciclos de login/logout do mesmo jogador; confirmar que não há estado
-  remanescente do jogador anterior e que o mapa de bookkeeping não cresce
-  (`TpAccess.trackedPlayers()`).
+1. Servidor de homologação em **outra máquina** (≥ 8 GB de RAM e 4+ núcleos só para o servidor), com a
+   mesma cópia de `world/` e o mesmo pacote de JARs (conferir SHA-256).
+2. Clientes em máquinas separadas (1 cliente por máquina, 2 GB de RAM cada) ou VMs com GPU.
+3. Repetir `MULTIPLAYER_LOAD_TEST.md` §2 com as 5 etapas e as métricas obrigatórias (TPS, MSPT, CPU,
+   RAM, GC, erros, tempo de sync, login/logout no meio, `save-all` sob carga).
+4. Antes de qualquer etapa com 3+ jogadores, reproduzir e capturar o crash de §5.
 
----
+## 7. Regras de leitura
 
-## 4. Limitação de máquina
-
-O ambiente registrado é um único Windows 10 Pro (i5-4460, 4 núcleos, 15,3 GiB) — clientes
-multiplayer reais disputam a mesma CPU. Se não houver máquinas suficientes:
-
-- executar com o máximo que a máquina suportar e marcar as etapas restantes como **NÃO EXECUTADAS**;
-- ou montar o servidor de homologação descrito em §1 em outra máquina e repetir o plano;
-- **nunca** apresentar teste automatizado, simulação ou teste unitário como se fosse multiplayer real.
-
----
-
-## 5. Resultado
-
-Pendente. Tabela preenchida somente depois da execução; sem execução, permanece
-**NÃO EXECUTADO**.
+- Etapa **PARCIAL** não é etapa aprovada: significa que só parte das medições existe.
+- Nenhum número deste documento foi estimado; o que não foi medido está escrito como não medido ou
+  não executado.
+- “Servidor de pé durante a etapa” não significa “capacidade validada”: não houve etapa com 3+ jogadores.
