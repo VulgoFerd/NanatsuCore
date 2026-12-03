@@ -44,7 +44,7 @@ Executado **em jogo**, no servidor de teste `AUDITORIA_DBC/BigTP_Test_Server` (c
 
 ## 4. Não executado neste teste
 
-- **Dois jogadores simultâneos** com os JARs novos (Cenário C) — só um cliente foi usado.
+- ~~Dois jogadores simultâneos~~ — executado na §6 (dois clientes, `VulgoFerd` e `Auditor2`).
 - **Teste de carga** (2/5/10/15/20), TPS/MSPT/GC/RAM — não executado (ver `MULTIPLAYER_LOAD_TEST.md`).
 - **HUD e telas** não inspecionados visualmente.
 - **`handleTech`, `handleQuad`, `/jrmc accept`, atributos** não exercitados.
@@ -57,3 +57,36 @@ Executado **em jogo**, no servidor de teste `AUDITORIA_DBC/BigTP_Test_Server` (c
 - Servidor e cliente encerrados; porta 25565 livre.
 - Playerdata do teste: `jrmcTpL = 899998920457555`, `jrmcTpint = 2147483647` (espelho saturado).
 - Nenhum JAR de produção foi alterado: as cópias de teste foram feitas com backup prévio.
+
+## 6. Cenário C — dois clientes, ganho e gasto (19:10–19:42)
+
+Segunda rodada, com os JARs que trazem a linha `STATE tracked=` (JRMCore `044f9fa2…`, npcdbc
+`d64f9b2d…`, DBC `3fdbf8c5…`), servidor `Done (8,414s)!` e **dois clientes** conectados ao mesmo
+tempo (`nntdarkmp_testD`, a mesma instalação):
+
+- `VulgoFerd` (`185c2048…`) entrou às 19:14:34, com `jrmcTpL = 899998920457555`;
+- `Auditor2` (`5ed16a47…`) entrou às 19:15:16, com `jrmcTpL = 0`.
+
+| Hora | Evento | Saldo |
+|---|---|---|
+| 19:17:06 | varredura | `STATE tracked=2 removed=0` |
+| 19:17:20 | `jrmctp 1000000000 Auditor2` | Auditor2 `1.000.000.000` (`Stats2Compat tp=1000000000`) |
+| 19:17:26 | `jrmctp -1000000000 VulgoFerd` | VulgoFerd `899.997.920.457.555` |
+| 19:18:10 | `jrmctp 500000000 VulgoFerd` | VulgoFerd `899.998.420.457.555` (`Stats2Compat tp=899998420457555`) |
+| 19:18:18 | `jrmctp -500000000 Auditor2` | Auditor2 `500.000.000` (`Stats2Compat tp=500000000`) |
+| 19:19:25 | `kick Auditor2` | `Auditor2 lost connection: teste_de_logout` |
+| 19:32:03 | varredura após expiração | `STATE tracked=1 removed=1` |
+| 19:38:12 | re-login do Auditor2 | `SYNCPERIODIC tp=500000000` |
+| 19:39:30 | varredura | `STATE tracked=2 removed=0` |
+
+**Persistência (`save-all` às 19:18):** VulgoFerd `jrmcTpL = 899998420457555` com espelho
+`2147483647`; Auditor2 `jrmcTpL = 500000000` com espelho `500000000`. Os dois valores são
+independentes e batem exatamente com os comandos aplicados.
+
+**Limitação do teste:** os comandos foram enviados em sequência pelo console (6 s e 8 s de
+diferença), não no mesmo tick. Isso exercita dois jogadores com operações opostas no mesmo
+intervalo, mas **não** é uma prova de corrida no mesmo tick — para isso seria necessário um
+harness que dispare os dois no mesmo tick.
+
+**Bookkeeping em jogo:** o ciclo 2 → 1 (expiração após logout) → 2 (re-login) foi observado no log,
+com o número de jogadores rastreados vindo de `TpAccess.trackedPlayers()`.

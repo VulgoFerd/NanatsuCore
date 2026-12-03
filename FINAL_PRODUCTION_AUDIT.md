@@ -96,6 +96,9 @@ Servidor de teste (cópia) com os três JARs desta rodada e cliente `nntdarkmp_t
 | Colapso de linhas repetidas no log | **PASS** | `. linha anterior repetida 5x` |
 | Log limitado | **PASS (parcial)** | 74.836 bytes após 3 sessões; rotação em 1 MiB não disparou |
 | 3 ciclos de login | **PASS** | 18:50:37, 18:59:07, 19:05:34 |
+| Cenário C — 2 clientes, ganho e gasto | **PASS** | `TP adding 1000000000 success for Auditor2` (19:17:20) e `TP take away 1000000000 success VulgoFerd` (19:17:26); depois `+500.000.000` em VulgoFerd (19:18:10) e `−500.000.000` em Auditor2 (19:18:18) |
+| Saldos independentes após C | **PASS** | VulgoFerd `899998420457555` (espelho `2147483647`); Auditor2 `500000000` (espelho `500000000`) |
+| Bookkeeping em jogo | **PASS** | `STATE tracked=2 removed=0` com 2 jogadores; após o kick do Auditor2 (19:19:25) → `STATE tracked=1 removed=1` (19:32:03); após re-login (19:38:12) → `STATE tracked=2` (19:39:30) |
 
 Detalhe completo em `BIGTP_INGAME_SMOKE_TEST.md`.
 
@@ -131,12 +134,13 @@ Não substituem teste em jogo (§6).
 
 | Arquivo | Bytes | SHA-256 |
 |---|---:|---|
-| `dist/JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.574.634 | `c4b62f3e34bb5c59ba89364a894f76fe1e4c3e36a21a0a61d26722bb16252a33` |
-| `dist/npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.152.053 | `5ae7b85ec9f192b8c3a07c5f9d8d3c8085ac381de720fb2f5335c180e4e3f475` |
+| `dist/JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.574.669 | `044f9fa26198e6f285794f1ed3437f5f9360048707b0d461fe142d75ba9bcd03` |
+| `dist/npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.152.088 | `d64f9b2ddeaecbae14f17f0d84c030b9bceffa68d4ca8a9ff6f405ab8c03f42b` |
 | `dist/DragonBlockC-v1.4.85-bigtp-rebuild.jar` | 15.177.093 | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` (inalterado) |
 
-Os hashes anteriores (`b9971467…`, `770b0146…`) **não valem mais**: o runtime mudou nesta rodada.
-Nenhum desses JARs foi instalado em servidor ou cliente nesta auditoria.
+Os hashes anteriores (`b9971467…`, `770b0146…`, `c4b62f3e…`, `5ae7b85e…`) **não valem mais**: o
+runtime mudou nesta rodada (linha `STATE tracked=` por varredura). Nenhum desses JARs foi instalado
+em servidor de produção; as cópias de teste têm backup prévio em `mods_backup_pre_state-*`.
 
 ---
 
@@ -144,8 +148,8 @@ Nenhum desses JARs foi instalado em servidor ou cliente nesta auditoria.
 
 1. **HUD e telas não inspecionados visualmente**; `handleTech`, `handleQuad`, `/jrmc accept` e
    atributos não exercitados em jogo.
-2. **Nenhum teste de carga**: sem TPS/MSPT/CPU/GC/memória, sem número real de jogadores; só um
-   cliente foi usado (Cenário C com 2+ jogadores não executado).
+2. **Nenhum teste de carga**: sem TPS/MSPT/CPU/GC/memória; o Cenário C foi executado com **2**
+   jogadores, mas 5/10/15/20 jogadores não.
 3. **Nenhuma sessão longa** (>30 min), portanto o efeito real da expiração de `State` e da rotação
    do log em uptime prolongado não foi medido.
 4. **HUD não inspecionada visualmente** (número de 19 dígitos, layout, barras).

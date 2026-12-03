@@ -504,8 +504,8 @@
     "ast_empty": true
   },
   "nntdarkmp_testD/config/ias.json": {
-    "mtime": 1796331072.281215,
-    "seen": 1796331824.7883396,
+    "mtime": 1796337515.9384995,
+    "seen": 1796338059.294903,
     "ast_hash": "593f77195907daca89a07de10f0363e6",
     "semantic_hash": ""
   },
@@ -566,9 +566,9 @@
     "ast_empty": true
   },
   "nntdarkmp_testD/mcdata/defaultconfigs.json": {
-    "mtime": 1796330921.571727,
-    "seen": 1796331824.7904308,
-    "ast_hash": "9ff4d44e7419124aa421810b882baacb",
+    "mtime": 1796337396.0913308,
+    "seen": 1796338059.2975624,
+    "ast_hash": "f06ea87ce809b1066e46a074bc6b2f1e",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/usernamecache.json": {
@@ -1011,9 +1011,9 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1796331513.4387298,
-    "seen": 1796331824.8129816,
-    "ast_hash": "c9fc2d30909799c789f1bd18342e2e6b",
+    "mtime": 1796333445.6516774,
+    "seen": 1796334106.8316438,
+    "ast_hash": "1fbe7e709738e67595503118a277ab77",
     "semantic_hash": ""
   },
   "AI_COLLABORATION_BRIDGE_DESIGN.md": {
@@ -1257,9 +1257,9 @@
     "semantic_hash": ""
   },
   "nntdarkmp_copy/RELATORIO-BUGS-CNPC-NNTDARK.md": {
-    "mtime": 1796331732.661311,
-    "seen": 1796331824.8559961,
-    "ast_hash": "2b0fa6bd58aebe9f55cc45bd1b541b01",
+    "mtime": 1796333445.7956357,
+    "seen": 1796334106.9276752,
+    "ast_hash": "a2c8f0eca2abd0ad142acdf390476e6a",
     "semantic_hash": ""
   },
   "nntdarkmp_copy/asm/ccl_modular/aaf.txt": {
@@ -1623,9 +1623,9 @@
     "semantic_hash": ""
   },
   "nntdarkmp_testD/RELATORIO-BUGS-CNPC-NNTDARK.md": {
-    "mtime": 1796331716.9233513,
-    "seen": 1796331824.873269,
-    "ast_hash": "34df092c9b5ebbbc1359a427b7eda63f",
+    "mtime": 1796333445.7966459,
+    "seen": 1796334106.9427865,
+    "ast_hash": "50637a92bdf66a71caa6f941cda817d8",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/asm/ccl_modular/aaf.txt": {
@@ -1719,8 +1719,8 @@
     "semantic_hash": ""
   },
   "nntdarkmp_testD/config/mixingasm/transformer_inclusion_list_default.txt": {
-    "mtime": 1796330768.7596822,
-    "seen": 1796331824.8760371,
+    "mtime": 1796337264.0241733,
+    "seen": 1796338059.3717773,
     "ast_hash": "52fd5358e3ade1027a55d6e66f524c63",
     "semantic_hash": ""
   },
@@ -1839,8 +1839,8 @@
     "semantic_hash": ""
   },
   "nntdarkmp_testD/options.txt": {
-    "mtime": 1795573501.4316368,
-    "seen": 1795647319.18867,
+    "mtime": 1796337521.5410612,
+    "seen": 1796338059.375383,
     "ast_hash": "4cb24398378a58f927c8dd33c08be569",
     "semantic_hash": ""
   },
@@ -11547,68 +11547,68 @@
     "semantic_hash": ""
   },
   "nntdarkmp_testD/customnpcs/assets/customnpcs/textures/cache/diamond_block.png": {
-    "mtime": 1796331000.3359115,
-    "seen": 1796331825.5911045,
+    "mtime": 1796337476.612815,
+    "seen": 1796338059.9906268,
     "ast_hash": "0c9794062b3538533849b02b41c9191e",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/customnpcs/assets/customnpcs/textures/cache/gold_block.png": {
-    "mtime": 1796331000.4088697,
-    "seen": 1796331825.591109,
+    "mtime": 1796337476.6697817,
+    "seen": 1796338059.9906309,
     "ast_hash": "0130fea50bd453d80abe51f1f56424e0",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/customnpcs/assets/customnpcs/textures/cache/iron_block.png": {
-    "mtime": 1796331000.294934,
-    "seen": 1796331825.5911133,
+    "mtime": 1796337476.5898316,
+    "seen": 1796338059.990635,
     "ast_hash": "a77fdb7934f8892f1dc838712ab06a66",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/customnpcs/assets/customnpcs/textures/cache/planks_acacia.png": {
-    "mtime": 1796331000.2749453,
-    "seen": 1796331825.5911164,
+    "mtime": 1796337476.5618243,
+    "seen": 1796338059.990638,
     "ast_hash": "3ea16cae981af0cdf264d0b46f445c54",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/customnpcs/assets/customnpcs/textures/cache/planks_big_oak.png": {
-    "mtime": 1796331000.1799703,
-    "seen": 1796331825.5911205,
+    "mtime": 1796337476.504855,
+    "seen": 1796338059.9906414,
     "ast_hash": "1d7ad96f89399d5553b129550f4ab99a",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/customnpcs/assets/customnpcs/textures/cache/planks_birch.png": {
-    "mtime": 1796331000.193993,
-    "seen": 1796331825.5911248,
+    "mtime": 1796337476.519847,
+    "seen": 1796338059.9906461,
     "ast_hash": "1b1c2c30892249e7efe7eb44eee67b00",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/customnpcs/assets/customnpcs/textures/cache/planks_jungle.png": {
-    "mtime": 1796331000.247961,
-    "seen": 1796331825.5911286,
+    "mtime": 1796337476.534837,
+    "seen": 1796338059.9906495,
     "ast_hash": "5df1364e777853fe5c213224f7167eb3",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/customnpcs/assets/customnpcs/textures/cache/planks_oak.png": {
-    "mtime": 1796331000.1669776,
-    "seen": 1796331825.591132,
+    "mtime": 1796337476.4938612,
+    "seen": 1796338059.9906523,
     "ast_hash": "02bb34e1c0ffc5a981642b82190f3d16",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/customnpcs/assets/customnpcs/textures/cache/planks_spruce.png": {
-    "mtime": 1796331000.2609546,
-    "seen": 1796331825.591135,
+    "mtime": 1796337476.543832,
+    "seen": 1796338059.9906554,
     "ast_hash": "b7becd044f192694e96d02bc270e8586",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/customnpcs/assets/customnpcs/textures/cache/stone.png": {
-    "mtime": 1796331000.3718903,
-    "seen": 1796331825.5911381,
+    "mtime": 1796337476.6457944,
+    "seen": 1796338059.9906583,
     "ast_hash": "fc7e380ef58a701be0cc2ff7213fbabb",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/customnpcs/assets/customnpcs/textures/cache/wool_colored_white.png": {
-    "mtime": 1796331000.4168653,
-    "seen": 1796331825.5911417,
+    "mtime": 1796337476.7017634,
+    "seen": 1796338059.990662,
     "ast_hash": "285d733da9f218570373223a8b0bff58",
     "semantic_hash": ""
   },
@@ -18261,26 +18261,26 @@
     "semantic_hash": ""
   },
   "AUDITORIA_DBC/BigTP_Test_Server/banned-ips.json": {
-    "mtime": 1796330516.635423,
-    "seen": 1796331824.7212574,
+    "mtime": 1796335902.814574,
+    "seen": 1796338059.2497642,
     "ast_hash": "d751713988987e9331980363e24189ce",
     "semantic_hash": ""
   },
   "AUDITORIA_DBC/BigTP_Test_Server/banned-players.json": {
-    "mtime": 1796330516.634423,
-    "seen": 1796331824.7212641,
+    "mtime": 1796335902.8125749,
+    "seen": 1796338059.2497704,
     "ast_hash": "d751713988987e9331980363e24189ce",
     "semantic_hash": ""
   },
   "AUDITORIA_DBC/BigTP_Test_Server/ops.json": {
-    "mtime": 1796330516.6374211,
-    "seen": 1796331824.7212682,
+    "mtime": 1796335902.861546,
+    "seen": 1796338059.249774,
     "ast_hash": "9e1d351b2d5814bcaf2113548627f02a",
     "semantic_hash": ""
   },
   "AUDITORIA_DBC/BigTP_Test_Server/usercache.json": {
-    "mtime": 1796330511.096956,
-    "seen": 1796331824.7212722,
+    "mtime": 1796335886.728624,
+    "seen": 1796338059.2497795,
     "ast_hash": "3c320967c8e4259abd686977ef232e3b",
     "semantic_hash": ""
   },
@@ -18573,27 +18573,27 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/main/java/bigtp/core/McTag.java": {
-    "mtime": 1795655854.8572764,
-    "seen": 1795659641.5228214,
-    "ast_hash": "320ee21893887c7853b246f6ac7d0498",
+    "mtime": 1796333445.7196321,
+    "seen": 1796334106.7058072,
+    "ast_hash": "1ac312fbdf7eadb2398570742e8964bd",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/main/java/bigtp/core/Tag.java": {
-    "mtime": 1795655838.3459277,
-    "seen": 1795659641.5228248,
-    "ast_hash": "3ed5e85ca0db589eb913e1d0f2cbeaf4",
+    "mtime": 1796333445.7216318,
+    "seen": 1796334106.7058122,
+    "ast_hash": "1a0720f9fe18674dc0e4185630ccfcf9",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/main/java/bigtp/core/TpAccess.java": {
-    "mtime": 1795656127.7519915,
-    "seen": 1795659641.5228276,
-    "ast_hash": "3ae85b059e6c42fceb41f24231655410",
+    "mtime": 1796335709.7717826,
+    "seen": 1796338059.2653358,
+    "ast_hash": "ab81db48454715c5920e56f0d9f33f59",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/main/java/bigtp/core/TpStore.java": {
-    "mtime": 1795656110.597529,
-    "seen": 1795659641.52283,
-    "ast_hash": "0b1b98fde0609e8a8b2078eeabd04069",
+    "mtime": 1796333445.724631,
+    "seen": 1796334106.7058222,
+    "ast_hash": "300703dd87be09f9afd9518dbe8261ad",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/patcher/java/bigtp/patcher/AsmSpec.java": {
@@ -18627,9 +18627,9 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/stubs/java/net/minecraft/entity/Entity.java": {
-    "mtime": 1795217605.6489005,
-    "seen": 1795218451.0725567,
-    "ast_hash": "1adcc6effca24b47e40df6bef4476f90",
+    "mtime": 1796333976.3074286,
+    "seen": 1796334106.70722,
+    "ast_hash": "f787fe4df05d390b491cf6bf91ed3036",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/stubs/java/net/minecraft/entity/player/EntityPlayer.java": {
@@ -18639,15 +18639,15 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/stubs/java/net/minecraft/nbt/NBTBase.java": {
-    "mtime": 1795655867.2211137,
-    "seen": 1795659641.5240073,
-    "ast_hash": "e53996ac4065a6abe697f276e39d7931",
+    "mtime": 1796333445.7266338,
+    "seen": 1796334106.7074828,
+    "ast_hash": "d412d21acf8cfc1e87f689a7ce054ece",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/stubs/java/net/minecraft/nbt/NBTTagCompound.java": {
-    "mtime": 1795655871.8688395,
-    "seen": 1795659641.5240107,
-    "ast_hash": "4101c5c75c3eaa92ba3806919c283fc5",
+    "mtime": 1796333445.729632,
+    "seen": 1796334106.7074873,
+    "ast_hash": "818e60fec6b6276928758e1ccd57d53a",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tests/java/bigtp/tests/Assert.java": {
@@ -18657,21 +18657,21 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tests/java/bigtp/tests/FakeTag.java": {
-    "mtime": 1795655859.1102986,
-    "seen": 1795659641.5245109,
-    "ast_hash": "311b268eed7d4fbfb8f1d26b0622ca67",
+    "mtime": 1796333445.7306242,
+    "seen": 1796334106.7081885,
+    "ast_hash": "287ce59c607ede6c224ee4f1e99b67bd",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tests/java/bigtp/tests/TestRunner.java": {
-    "mtime": 1795656171.538382,
-    "seen": 1795659641.524514,
-    "ast_hash": "ba7f52c36a984beb6b669bfd954270f1",
+    "mtime": 1796334006.1232378,
+    "seen": 1796334106.7081923,
+    "ast_hash": "f164b9cd2c7a56a2659cb0a08029b95b",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tests/java/bigtp/tests/TpAccessTests.java": {
-    "mtime": 1795217650.7754776,
-    "seen": 1795218451.0725737,
-    "ast_hash": "88da72d68fbf71ae55eaafd269ac8f2b",
+    "mtime": 1796334005.6001763,
+    "seen": 1796334106.7081964,
+    "ast_hash": "23d74e99535691ad7516681710836491",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tests/java/bigtp/tests/TpStoreTests.java": {
@@ -18681,9 +18681,9 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tools/build.sh": {
-    "mtime": 1795656363.222089,
-    "seen": 1795659641.5248468,
-    "ast_hash": "10accaff50c5e9f82c42624e482d4bc2",
+    "mtime": 1796333445.7326236,
+    "seen": 1796334106.708449,
+    "ast_hash": "12c039cd788dd19ee008c2aa5502d1e0",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tools/src/bigtp/scan/OpcodeNames.java": {
@@ -19131,9 +19131,9 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/knowledge/04-npcdbc-e-dbc.md": {
-    "mtime": 1796331715.814504,
-    "seen": 1796331824.8371344,
-    "ast_hash": "22ae01d2b424ad1b9c9ec3b3717fba70",
+    "mtime": 1796333445.7186368,
+    "seen": 1796334106.8924875,
+    "ast_hash": "0f46c7afecfc3b1bc99eaca1ffb8e7b3",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/knowledge/05-arquitetura-nova.md": {
@@ -19233,9 +19233,9 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/logs/dist-sha256.txt": {
-    "mtime": 1795659061.7763238,
-    "seen": 1795659641.5763383,
-    "ast_hash": "cedd8c8c30d74d36e783ecde2a0046b0",
+    "mtime": 1796338006.4414678,
+    "seen": 1796338059.343636,
+    "ast_hash": "6b0c052c400a8f7d9a69f7322d345aaa",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/logs/expected-sha256.txt": {
@@ -19263,9 +19263,9 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD_PHASE_00_REPORT.md": {
-    "mtime": 1796331468.2539852,
-    "seen": 1796331824.8444936,
-    "ast_hash": "ac6450ab16f842b973d841c236ef0033",
+    "mtime": 1796333445.737621,
+    "seen": 1796334106.9039705,
+    "ast_hash": "c3265ae173880344a9c26671223ba5d0",
     "semantic_hash": ""
   },
   "BIGTP_REIMPLEMENTACAO_INDEPENDENTE_PLANO_MESTRE.md": {
@@ -19929,9 +19929,9 @@
     "semantic_hash": ""
   },
   "nntTEST/RELATORIO-BUGS-CNPC-NNTDARK.md": {
-    "mtime": 1796331732.112904,
-    "seen": 1796331824.8499548,
-    "ast_hash": "2b0fa6bd58aebe9f55cc45bd1b541b01",
+    "mtime": 1796333445.7936423,
+    "seen": 1796334106.920785,
+    "ast_hash": "a2c8f0eca2abd0ad142acdf390476e6a",
     "semantic_hash": ""
   },
   "nntTEST/asm/ccl_modular/aaf.txt": {
@@ -27009,8 +27009,8 @@
     "semantic_hash": ""
   },
   "AUDITORIA_DBC/BigTP_Test_Server/config/mixingasm/transformer_inclusion_list_default.txt": {
-    "mtime": 1796330487.913011,
-    "seen": 1796331824.814795,
+    "mtime": 1796335811.218319,
+    "seen": 1796338059.3175566,
     "ast_hash": "52fd5358e3ade1027a55d6e66f524c63",
     "semantic_hash": ""
   },
@@ -27045,51 +27045,51 @@
     "semantic_hash": ""
   },
   "nntdarkmp_testD/journeyMap/data/mp/127.0.0.1_0/DIM0/day/-1,-1.png": {
-    "mtime": 1796331065.5979834,
-    "seen": 1796331825.591551,
-    "ast_hash": "437252389923e1b253af50c9ff9bb248",
+    "mtime": 1796336132.0779154,
+    "seen": 1796338059.9910338,
+    "ast_hash": "5637f3cd39a3bf2a5915ad8b2fb65db9",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/journeyMap/data/mp/127.0.0.1_0/DIM0/day/-1,0.png": {
-    "mtime": 1796331065.2581499,
-    "seen": 1796331825.5915554,
-    "ast_hash": "a59710a3185b148c729f7c4c073f4376",
+    "mtime": 1796337773.0946684,
+    "seen": 1796338059.9910374,
+    "ast_hash": "55701759894a4e87e13be553abe118b7",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/journeyMap/data/mp/127.0.0.1_0/DIM0/day/0,-1.png": {
-    "mtime": 1796331065.8838398,
-    "seen": 1796331825.5915596,
-    "ast_hash": "3dbd66938cddd90bc5734096d028bf9a",
+    "mtime": 1796337635.9564447,
+    "seen": 1796338059.9910412,
+    "ast_hash": "b7c2891f1f3381f575dc7c41ed5e060c",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/journeyMap/data/mp/127.0.0.1_0/DIM0/day/0,0.png": {
-    "mtime": 1796331066.146201,
-    "seen": 1796331825.5915637,
-    "ast_hash": "32bd3f83d0d36c3e145dec92e9f79d48",
+    "mtime": 1796337795.3258655,
+    "seen": 1796338059.9910448,
+    "ast_hash": "0791bac227a42201505117b288a8fce5",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/journeyMap/data/mp/127.0.0.1_0/DIM0/night/-1,-1.png": {
-    "mtime": 1796331065.76289,
-    "seen": 1796331825.5915678,
-    "ast_hash": "1beca0e2a3e394391966986bac6ad26e",
+    "mtime": 1796336132.1168923,
+    "seen": 1796338059.9910483,
+    "ast_hash": "a1ac9d168e101a994f17eef52aeb1932",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/journeyMap/data/mp/127.0.0.1_0/DIM0/night/-1,0.png": {
-    "mtime": 1796331065.441074,
-    "seen": 1796331825.5915716,
-    "ast_hash": "76a3ae8bf94764248da4a6cc64a20a86",
+    "mtime": 1796337773.446016,
+    "seen": 1796338059.9910517,
+    "ast_hash": "663a89324eb11d84bb890797fb17c5c2",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/journeyMap/data/mp/127.0.0.1_0/DIM0/night/0,-1.png": {
-    "mtime": 1796331066.0042825,
-    "seen": 1796331825.5915744,
-    "ast_hash": "a5cbe52eb6957a4c608b0e0f8e6045bd",
+    "mtime": 1796337635.9974227,
+    "seen": 1796338059.9910545,
+    "ast_hash": "4127d2e78de3b156c5e2aecb37195f31",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/journeyMap/data/mp/127.0.0.1_0/DIM0/night/0,0.png": {
-    "mtime": 1796331066.26317,
-    "seen": 1796331825.5915778,
-    "ast_hash": "a97e7b15cd790f87c78b03897a8da8df",
+    "mtime": 1796337795.4507911,
+    "seen": 1796338059.9910576,
+    "ast_hash": "2106405a9caefbb50f33199c84e81d89",
     "semantic_hash": ""
   },
   "nntdarkmp_testD/journeyMap/data/mp/localhost_0/DIM0/day/-2,0.png": {
@@ -27213,9 +27213,9 @@
     "semantic_hash": ""
   },
   "AUDITORIA_FINAL/BIGTP_RELEASE_READINESS_REPORT.md": {
-    "mtime": 1796330385.5904324,
-    "seen": 1796331824.8305104,
-    "ast_hash": "47556787f6b8b5d218b436d3c5c5e6a8",
+    "mtime": 1796333445.6546857,
+    "seen": 1796334106.8780692,
+    "ast_hash": "900440eef5d540bfa2213f77c47afe7a",
     "semantic_hash": ""
   },
   "AUDITORIA_FINAL/environment.txt": {
@@ -27249,15 +27249,15 @@
     "semantic_hash": ""
   },
   "AUDITORIA_FINAL/sha256-artifacts.txt": {
-    "mtime": 1796331468.8627446,
-    "seen": 1796331824.8319523,
-    "ast_hash": "6c38907adb7bb505ffebc09d26422fd8",
+    "mtime": 1796333445.6556716,
+    "seen": 1796334106.8845387,
+    "ast_hash": "0a5d1ebd0f7a436fab62f361e493c274",
     "semantic_hash": ""
   },
   "BIGTP_RELEASE_READINESS_REPORT.md": {
-    "mtime": 1796330384.0803783,
-    "seen": 1796331824.8446841,
-    "ast_hash": "6ca32de0ee68818caa46c0b3560e719e",
+    "mtime": 1796333445.7396202,
+    "seen": 1796334106.9042022,
+    "ast_hash": "2d98f89aa90c7fb25ae612e6628429a2",
     "semantic_hash": ""
   },
   ".agents/skills/universal-mcp-bridge/server.mjs": {
@@ -27267,9 +27267,9 @@
     "semantic_hash": ""
   },
   "AUDITORIA_FINAL/tools/nbt_edit.py": {
-    "mtime": 1795656520.7889516,
-    "seen": 1795659641.5226316,
-    "ast_hash": "b3d67d87737267b6120ce2e2ea77b8ac",
+    "mtime": 1796333445.656667,
+    "seen": 1796334106.7044508,
+    "ast_hash": "0f757b54bb05ef924c0f23bb95cb4569",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/.agents/skills/universal-mcp-bridge/evals/evals.json": {
@@ -27297,15 +27297,15 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tests/java/bigtp/tests/TpMigrationTests.java": {
-    "mtime": 1795656163.5509322,
-    "seen": 1795659641.5246794,
-    "ast_hash": "036ccdf3ed61d82fc33e9cd7649b0e5b",
+    "mtime": 1796333445.7316244,
+    "seen": 1796334106.7082002,
+    "ast_hash": "bc7a5cfe89405ed97ff37c19301e643b",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tools/src/bigtp/migrate/PlayerdataMigration.java": {
-    "mtime": 1795656941.5254111,
-    "seen": 1795659641.5248497,
-    "ast_hash": "5fdc149ad314c195dc7e8cda8eec875f",
+    "mtime": 1796333445.736622,
+    "seen": 1796334106.7084725,
+    "ast_hash": "0c17416a3f689cceb7fb46103f7371d2",
     "semantic_hash": ""
   },
   ".agents/skills/universal-mcp-bridge/SKILL.md": {
@@ -27333,9 +27333,9 @@
     "semantic_hash": ""
   },
   "BIGTP_B1_FIX_REPORT.md": {
-    "mtime": 1796331210.2033675,
-    "seen": 1796331824.8324246,
-    "ast_hash": "ef7f112ea2cfd94c34831135f9037509",
+    "mtime": 1796333445.6576846,
+    "seen": 1796334106.8850043,
+    "ast_hash": "70988567434be8a7bffec2c1da4168ca",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/.agents/skills/universal-mcp-bridge/SKILL.md": {
@@ -27363,86 +27363,86 @@
     "semantic_hash": ""
   },
   "asm/ccl_modular/aji.txt": {
-    "mtime": 1796330779.626008,
-    "seen": 1796331824.8478649,
+    "mtime": 1796337267.5563507,
+    "seen": 1796338059.3478448,
     "ast_hash": "712e5cac48dda7ac211ac13b11d69a2e",
     "semantic_hash": ""
   },
   "asm/ccl_modular/alb.txt": {
-    "mtime": 1796330781.0523386,
-    "seen": 1796331824.8478687,
+    "mtime": 1796337268.0600872,
+    "seen": 1796338059.3478484,
     "ast_hash": "f247065f3565b33940924dd0e869a2b8",
     "semantic_hash": ""
   },
   "asm/ccl_modular/ama.txt": {
-    "mtime": 1796330781.556054,
-    "seen": 1796331824.8478718,
+    "mtime": 1796337268.1930554,
+    "seen": 1796338059.3478513,
     "ast_hash": "9273aed80517881e922a6dd80679d465",
     "semantic_hash": ""
   },
   "asm/ccl_modular/bex.txt": {
-    "mtime": 1796330777.7274935,
-    "seen": 1796331824.8478749,
+    "mtime": 1796337266.9471896,
+    "seen": 1796338059.3478541,
     "ast_hash": "1da42103e223418bf399cefec661e07f",
     "semantic_hash": ""
   },
   "asm/ccl_modular/bny.txt": {
-    "mtime": 1796330784.9524868,
-    "seen": 1796331824.8478816,
+    "mtime": 1796337271.6562328,
+    "seen": 1796338059.3478606,
     "ast_hash": "36ae9af2dbac574cbd8fbfc9bcb1af02",
     "semantic_hash": ""
   },
   "asm/ccl_modular/dh.txt": {
-    "mtime": 1796330782.1407747,
-    "seen": 1796331824.8478906,
+    "mtime": 1796337268.9676726,
+    "seen": 1796338059.3478708,
     "ast_hash": "6e491c1a874e9781066cf87a3ad24941",
     "semantic_hash": ""
   },
   "asm/ccl_modular/dq.txt": {
-    "mtime": 1796330782.4176154,
-    "seen": 1796331824.847894,
+    "mtime": 1796337269.2406354,
+    "seen": 1796338059.3478737,
     "ast_hash": "01ea38dc11195277e69fc016db2d6b73",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tools/check_mods_duplicados.sh": {
-    "mtime": 1796330224.3607237,
-    "seen": 1796330369.2525558,
-    "ast_hash": "e99a0b0d106934942107679337c71749",
+    "mtime": 1796333445.7346265,
+    "seen": 1796334106.7084665,
+    "ast_hash": "1e255901b0d47ff422601e6c9c59b17f",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tools/check_jar_refs.py": {
-    "mtime": 1796331716.3447642,
-    "seen": 1796331824.753538,
-    "ast_hash": "41d40c657b4b45327ef463bcbe53b9cd",
+    "mtime": 1796333445.7336233,
+    "seen": 1796334106.7084572,
+    "ast_hash": "15747452c4f697b2d42336f5505e30dd",
     "semantic_hash": ""
   },
   "asm/ccl_modular/aaf.txt": {
-    "mtime": 1796330893.5781057,
-    "seen": 1796331824.847856,
+    "mtime": 1796337359.9370215,
+    "seen": 1796338059.3478365,
     "ast_hash": "68738e2072c4bab474d05855b0bb8d07",
     "semantic_hash": ""
   },
   "asm/ccl_modular/agq.txt": {
-    "mtime": 1796331019.2599247,
-    "seen": 1796331824.8478603,
+    "mtime": 1796337498.482748,
+    "seen": 1796338059.3478403,
     "ast_hash": "3fa193f96f982bbf2d9f0ef72876bb2d",
     "semantic_hash": ""
   },
   "asm/ccl_modular/bfl.txt": {
-    "mtime": 1796331022.2832906,
-    "seen": 1796331824.847878,
+    "mtime": 1796337502.3354003,
+    "seen": 1796338059.347857,
     "ast_hash": "87ab5522010f691a860216f36f24a0fa",
     "semantic_hash": ""
   },
   "asm/ccl_modular/codechicken#nei#guihook#DefaultSlotClickHandler.txt": {
-    "mtime": 1796330979.910897,
-    "seen": 1796331824.8478842,
+    "mtime": 1796337456.1804307,
+    "seen": 1796338059.347864,
     "ast_hash": "1579626f04dc79105ff437bb7163c070",
     "semantic_hash": ""
   },
   "asm/ccl_modular/codechicken#nei#guihook#GuiContainerManager.txt": {
-    "mtime": 1796330979.8989036,
-    "seen": 1796331824.8478873,
+    "mtime": 1796337456.1694376,
+    "seen": 1796338059.3478665,
     "ast_hash": "18a0873733a61a570dc7a498cc2d152c",
     "semantic_hash": ""
   },
@@ -27450,6 +27450,54 @@
     "mtime": 1796331127.3999333,
     "seen": 1796331824.8796566,
     "ast_hash": "4a64c9aa51bb5ba0157b5cd61a47ee0a",
+    "semantic_hash": ""
+  },
+  "BIGTP_REBUILD/src/main/java/bigtp/core/BigTpLog.java": {
+    "mtime": 1796333974.8522842,
+    "seen": 1796334106.7057993,
+    "ast_hash": "d86adf51a4be8e939a5f7356f6de4aca",
+    "semantic_hash": ""
+  },
+  "BIGTP_REBUILD/tests/java/bigtp/tests/BigTpLogTests.java": {
+    "mtime": 1796333975.7590387,
+    "seen": 1796334106.7081833,
+    "ast_hash": "0804d33aad19cb076259b535fcbd13ef",
+    "semantic_hash": ""
+  },
+  "BIGTP_REBUILD/logs/dist-sha256-stage56.txt": {
+    "mtime": 1796334063.300887,
+    "seen": 1796334106.902937,
+    "ast_hash": "28095e79055e5ebee61212e728f20335",
+    "semantic_hash": ""
+  },
+  "BIGTP_INGAME_SMOKE_TEST.md": {
+    "mtime": 1796337963.9812915,
+    "seen": 1796338059.334223,
+    "ast_hash": "d37a371704691927ec20eced578212c2",
+    "semantic_hash": ""
+  },
+  "FINAL_PRODUCTION_AUDIT.md": {
+    "mtime": 1796337914.9910216,
+    "seen": 1796338059.3448446,
+    "ast_hash": "d76e391bec4b94fa0604fcc68a3ba1de",
+    "semantic_hash": ""
+  },
+  "INSTALLATION_AND_ROLLBACK.md": {
+    "mtime": 1796337913.0210865,
+    "seen": 1796338059.3450081,
+    "ast_hash": "ac19466698838e3fb7f35e738c9b47cd",
+    "semantic_hash": ""
+  },
+  "MULTIPLAYER_LOAD_TEST.md": {
+    "mtime": 1796337916.437355,
+    "seen": 1796338059.3451684,
+    "ast_hash": "fca9e931faa9a30ae79d7c31e5389676",
+    "semantic_hash": ""
+  },
+  "REMAINING_RISKS.md": {
+    "mtime": 1796337915.5953212,
+    "seen": 1796338059.3454792,
+    "ast_hash": "0cf1c2e0025aaa64ff76edee1b12a06a",
     "semantic_hash": ""
   }
 }

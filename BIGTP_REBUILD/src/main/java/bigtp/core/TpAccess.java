@@ -474,7 +474,8 @@ public final class TpAccess {
         // settle the stale ones every few hundred calls instead of on logout, because
         // JRMCore ships no PlayerLoggedOutEvent handler to hook.
         if (++sweeps % SWEEP_EVERY == 0) {
-            expireStale(now);
+            int removed = expireStale(now);
+            debug("STATE tracked=" + STATES.size() + " removed=" + removed);
         }
     }
 

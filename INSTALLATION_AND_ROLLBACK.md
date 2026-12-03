@@ -4,8 +4,8 @@
 
 | Arquivo | Bytes | SHA-256 |
 |---|---:|---|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.574.634 | `c4b62f3e34bb5c59ba89364a894f76fe1e4c3e36a21a0a61d26722bb16252a33` |
-| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.152.053 | `5ae7b85ec9f192b8c3a07c5f9d8d3c8085ac381de720fb2f5335c180e4e3f475` |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.574.669 | `044f9fa26198e6f285794f1ed3437f5f9360048707b0d461fe142d75ba9bcd03` |
+| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.152.088 | `d64f9b2ddeaecbae14f17f0d84c030b9bceffa68d4ca8a9ff6f405ab8c03f42b` |
 | `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | 15.177.093 | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` |
 
 - Cliente e servidor precisam dos **três** JARs, com os nomes acima (nomes do build).

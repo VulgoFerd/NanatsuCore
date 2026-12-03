@@ -1,8 +1,9 @@
 # Teste de carga multiplayer — plano e estado
 
-**Estado: NÃO EXECUTADO nesta rodada.** Os cenários funcionais de um jogador (A, B e ciclos de
-login) **foram executados** em 2026-12-03 — ver `BIGTP_INGAME_SMOKE_TEST.md`. O que segue não
-executado é o teste de carga progressivo e o Cenário C com dois ou mais jogadores.
+**Estado: NÃO EXECUTADO nesta rodada.** Os cenários funcionais A, B e **C (dois clientes,
+`VulgoFerd` e `Auditor2`, com ganho e gasto)** foram executados em 2026-12-03 — ver
+`BIGTP_INGAME_SMOKE_TEST.md`. O que segue não executado é o teste de carga progressivo
+(5/10/15/20 jogadores) com medição de TPS/MSPT/CPU/RAM/GC.
 Não existe, até esta data, nenhuma medição de TPS, MSPT, CPU, RAM, GC ou latência de TP com o
 número de jogadores do servidor. O máximo já observado foi **2 jogadores simultâneos** numa sessão de
 teste (evidência de 2026-11-25, com os JARs anteriores a esta rodada). Nenhuma afirmação de

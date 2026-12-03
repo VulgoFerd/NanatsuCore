@@ -46,9 +46,10 @@ cliente modificado pode pedir até 2e9 por pacote. Não validado em rede.
 Etapa 5 substituiu as chaves de `EntityPlayer` por `UUID` e adicionou expiração de 10 minutos
 (varredura a cada 512 chamadas periódicas), porque o JRMCore não tem handler de
 `PlayerLoggedOutEvent`. Evidência: 2 testes offline (`forget`, `expireStale`) + build.
-Em jogo (2026-12-03): 3 ciclos de login do mesmo jogador sem erro e sem estado herdado —
-`SYNCPERIODIC tp` correto em cada um. **Pendente:** não há readout de `trackedPlayers()` no
-servidor, então "o mapa não cresce" ainda não foi medido em jogo, só em teste offline.
+Em jogo (2026-12-03): `STATE tracked=2 removed=0` com dois jogadores; após o kick do Auditor2
+(19:19:25) → `STATE tracked=1 removed=1` (19:32:03); após o re-login (19:38:12) → `STATE
+tracked=2` (19:39:30). O ciclo entrar/sair/entrar foi medido em jogo e a entrada foi liberada.
+**Pendente:** apenas o caso de uptime muito longo (dias) e muitos jogadores distintos.
 
 ### R4 — Log com rotação testada só offline
 
