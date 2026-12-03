@@ -1,3 +1,12 @@
+## Mods (BigTP / Forge 1.7.10)
+
+- Nunca renomeie JAR com prefixo (`aaa_…`): prefixo no nome de arquivo é só ordem
+alfabética do FML e não controla ordem de carregamento. Nomes de JAR ficam como saem do build.
+- Sempre verifique mods duplicados antes de subir cliente ou servidor, com
+`bash BIGTP_REBUILD/tools/check_mods_duplicados.sh`. Cada pasta `mods/` precisa ter **um único JAR
+por mod** (mesmo mod id em `mcmod.info`, mesmo nome ou mesmo SHA-256 derruba o FML com
+`DuplicateModsFoundException`).
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.

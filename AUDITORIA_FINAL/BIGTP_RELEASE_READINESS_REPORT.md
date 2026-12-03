@@ -65,13 +65,13 @@ próprio `BIGTP_REBUILD/` (untracked). Nenhuma alteração foi feita pelo audito
 
 | Arquivo | Bytes | SHA-256 |
 |---|---:|---|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.568.996 | `cdbcdd44ba1faa15ed60a3ca5a5c9dc74040dae62bd01331c56bf52c8d07219e` |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.571.742 | `b9971467cd324f8f3aa3346b471f25b8144af85d9c2cd3280d77480a73f73133` |
 | `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | 15.177.093 | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` |
-| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.146.415 | `f742a7d4a130fca6423823b4600893a60139e49bd1bacc6b1311300286de18ed` |
+| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.149.161 | `770b01460ce1e232a725c90b99494bc724a8faa7ddee845f579c1831fc347e98` |
 
-Os mesmos três hashes estão presentes em `AUDITORIA_DBC/BigTP_Test_Server/mods/` (NPCDBC renomeado
-para `aaa_npcdbc-...`) e em `nntdarkmp_testD/mods/`. Os JARs realmente carregados na sessão de teste
-são, byte a byte, os auditados.
+Os mesmos três hashes estão presentes em `AUDITORIA_DBC/BigTP_Test_Server/mods/` e em
+`nntdarkmp_testD/mods/`, **com os nomes originais dos arquivos**. Os JARs realmente carregados na
+sessão de teste são, byte a byte, os auditados.
 
 **JARs de entrada (originais preservados):**
 
@@ -342,9 +342,11 @@ inteiro precisa ser redistribuído de uma vez.
 | Cliente sem arquivos residuais | **SIM** | `nntdarkmp_testE` criado do zero (mods+config+bin) |
 | Servidor de produção (número real de jogadores) | **NÃO** | desconhecido |
 
-**Requisitos reais mínimos observados:** Java 8 64-bit, os três JARs do BigTP **no cliente e no
-servidor**, e NPCDBC renomeado com prefixo `aaa_` para garantir ordem de carregamento no mods/ do
-servidor de teste.
+**Requisitos reais mínimos observados:** Java 8 64-bit e os três JARs do BigTP **no cliente e no
+servidor**, com os nomes originais dos arquivos. Renomear JAR com prefixo (`aaa_…`) **não** é
+requisito: prefixo de nome de arquivo é só ordenação alfabética do FML e não deve ser usado como
+controle de ordem. Antes de subir cliente ou servidor, conferir que cada pasta `mods/` tem **um único
+JAR por mod** (mesmo mod id/hash duplicado derruba o FML com `DuplicateModsFoundException`).
 
 ---
 

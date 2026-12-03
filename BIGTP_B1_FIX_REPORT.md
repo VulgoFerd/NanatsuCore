@@ -122,20 +122,26 @@ instalado em produção.
 
 ## 7. Smoke test em jogo
 
-Parcialmente executado.
+Executado em 2026-12-03 (servidor de teste + cliente `nntdarkmp_testD`).
 
-- Servidor de teste reiniciado com os JARs novos (PID 8664): `Done (1,359s)!`, sem
-  `NoSuchMethodError` / `NoSuchFieldError` / `VerifyError` / `ClassFormatError` /
-  `IncompatibleClassChangeError` em `last_run.log`. Os novos JARs carregaram
-  (`JRMCore-v1.3.51-bigtp-rebuild.jar`, `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar`).
-- Tentativa de login com `VulgoFerd` falhou por timeout de handshake modded do cliente
-  (`Timeout waiting for client thread to catch up!`) e um `NullPointerException` não relacionado
-  em `kamkeel.npcs` / `noppes.npcs` durante `resetOnDisconnect` (addon de terceiro, fora do
-  escopo do BigTP). Por isso não foi possível observar `SYNCPERIODIC tp=899999927715687` em jogo
-  nem validar o HUD.
-- A verificação de linkage de runtime (ausência de erros de classe) — o objetivo principal do
-  smoke test para B1 — passou. A validação funcional completa (SYNCPERIODIC / HUD / saldo
-  preservado) fica pendente e depende de estabilizar o ambiente de cliente (addon kamkeel).
+- Checagem de duplicatas antes de subir: `bash BIGTP_REBUILD/tools/check_mods_duplicados.sh` →
+  `OK: 5 pasta(s) mods/ verificada(s), nenhuma duplicata`.
+- Servidor reiniciado com os JARs novos: `Done (2,487s)!`, sem
+  `DuplicateModsFoundException` e sem `NoSuchMethodError` / `NoSuchFieldError` / `VerifyError` /
+  `ClassFormatError` / `IncompatibleClassChangeError` em `last_run.log`.
+- Login de `VulgoFerd` (UUID `185c2048-2dcf-3535-b283-076368b5c897`): `joined the game` às
+  17:46:57 e sync periódico às 17:47:00 no `bigtp-debug.log` do servidor:
+  `SYNCPERIODIC n=0 tp=899999927715687` (n=1 e n=2 idênticos). O valor longo esperado
+  atravessou o pacote de rede e chegou ao cliente sem truncar — o ponto central do B1.
+- Saldo preservado: em jogo, o TP foi gasto legitimamente na sessão (`ATTR spend`:
+  16 + 270.616 + 647.500 + 1.022.500 + 1.397.500 + 1.772.500 + 2.147.500 = 7.258.132), e
+  `899999927715687 - 7.258.132 = 899999920457555` — exatamente o `jrmcTpL` gravado no
+  playerdata (`jrmcTpint` espelhado em 2.147.483.647, saturado como projetado). Nenhum
+  truncamento e nenhuma soma espúria de INT ao LONG.
+- O cliente crashou às 17:52 ao abrir a aba de procura do inventário criativo:
+  `NullPointerException: Rendering item` (`GuiContainerCreative` → `JBRAEnRen`, `Item Type: null`).
+  Crash pré-existente de renderização de item da JBRA, fora do escopo do BigTP/B1 — não
+  envolve `bigtp.core` nem o pacote de TP.
 
 ## 8. Rollback
 
@@ -152,7 +158,10 @@ Parcialmente executado.
 
 ## 9. Riscos residuais
 
-- Smoke test funcional em jogo não concluído (§7).
+- HUD em jogo não foi inspecionado visualmente; a confirmação do smoke test é por log
+  (`SYNCPERIODIC`) e por playerdata.
+- `bigtp-debug.log` é muito ruidoso e sem rotação: `setCompat(jrmcTpint)` é reescrito dezenas
+  de vezes por segundo durante o login, o que pode inflar o arquivo em sessões longas.
 - B2 (quebra de protocolo de rede) intacto — todo cliente precisa do JAR novo.
 - B3 (ausência de carga/longa duração) intacto.
 - Vazamento de `EntityPlayer` em `TpAccess` (§11.2 do relatório de prontidão) não tratado.
