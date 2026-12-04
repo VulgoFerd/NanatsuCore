@@ -1,6 +1,6 @@
 # Matriz de compatibilidade — NanatsuCore / BigTP
 
-Atualizado em 2026-12-04. Só entram como "compatível" os itens cuja interação com o TP foi
+Atualizado em 2026-12-04 (rodada 3). Só entram como "compatível" os itens cuja interação com o TP foi
 **efetivamente analisada**. O resto está como "não verificado", com o motivo.
 
 Método: leitura de bytecode (`javap -p -c -constants`) e varredura de todas as `.class` dos JARs
@@ -44,89 +44,108 @@ set** — não existe classe do próprio JRMCore com escrita de TP fora do patch
 
 | Componente | Estado | Evidência / observação |
 |---|---|---|
-| **JRMCore 1.3.51** | **APROVADO (offline)** | 7 classes com a chave, todas patchadas; `TpVerifier` 41/41 no JAR gerado; `-Xverify:all` no pacote de stats. Comportamento em jogo desta rodada: não testado. |
-| **Dragon Block C 1.4.85** | **APROVADO (offline)** | 0 referências à chave: nenhuma escrita de TP. Única mudança é a leitura para exibição em `DBCTalkGui` (HUD de 64 bits). Verificador 10/10. |
-| **NPCDBC 1.2.1-hotfix1** | **APROVADO COM RESSALVA** | 1 escrita em `DBCData.saveFromNBT`, redirecionada ao shim (delta). `DBCData.TP` continua `int`: NPC com TP acima de 2.147.483.647 vê o espelho saturado. `StatSheetGui` lê `curTPLong`. |
-| **CustomNPCs 1.11.1** | **PARCIALMENTE COMPATÍVEL** | `noppes.npcs.scripted.entity.ScriptDBCPlayer.setTP(int)` grava `jrmcTpint` **absoluto** no composto real; `getTP()` lê o espelho. Sob o BigTP: `getTP()` devolve o espelho (satura em 2.147.483.647) e `setTP()` **não altera o saldo** (a autoridade `jrmcTpL` não é tocada e o espelho é reescrito na próxima leitura). Não há corrupção nem perda, mas a API de script fica inerte para escrita. Correção exigiria patchear um quarto JAR e mudar semântica de API de terceiro — fora do escopo. Use `/jrmctp` (64 bits) em vez de `setTP`. |
-| **Ars Magica 2 1.4.0.009** | **NÃO VERIFICADO — risco aberto** | Ver §4. O coremod reescreve `readByte`/`writeByte` de `S1DPacketEntityEffect` para `readInt`/`writeInt`. O log do **cliente** mostra a transformação; o log do **servidor** não. |
-| **AnimationAPI 1.2.4** | **SEM INTERAÇÃO** | 0 referências à chave; não transforma classes de rede. Necessário pelo AM2 (dependência). |
-| **UniMixins 0.1.17 / mixinbooterlegacy** | **SEM INTERAÇÃO** | 0 referências à chave; carregador de mixins. Aviso não-fatal de plugin `NPCDBCLateMixins` já registrado. |
+| **JRMCore 1.3.51** | **APROVADO (offline)** | 7 classes com a chave, todas patchadas; `TpVerifier` 42/42 no JAR gerado. Comportamento em jogo desta rodada: não testado. |
+| **Dragon Block C 1.4.85** | **APROVADO (offline)** | 0 referências à chave: nenhuma escrita de TP. Única mudança é a leitura para exibição em `DBCTalkGui`. Verificador 10/10. |
+| **NPCDBC 1.2.1-hotfix1** | **APROVADO COM RESSALVA** | 1 escrita em `DBCData.saveFromNBT`, redirecionada ao shim (delta). `DBCData.TP` continua `int`: NPC com TP acima de 2.147.483.647 vê o espelho saturado. |
+| **CustomNPCs 1.11.1** | **PARCIALMENTE COMPATÍVEL** | `ScriptDBCPlayer.setTP(int)` grava `jrmcTpint` **absoluto** no composto real; `getTP()` lê o espelho. Sob o BigTP: leitura saturada, escrita inerte (a autoridade `jrmcTpL` não é tocada). Sem corrupção; usar `/jrmctp` em scripts. |
+| **Ars Magica 2 1.4.0.009** | **NÃO VERIFICADO — risco aberto** | Ver §4. A transformação existe e reescreve a largura do id do efeito; o que falta é prova de que os **dois lados** rodam o mesmo transformador. |
+| **AnimationAPI 1.2.4** | **SEM INTERAÇÃO** | 0 referências à chave; dependência do AM2. |
+| **UniMixins 0.1.17 / mixinbooterlegacy** | **SEM INTERAÇÃO** | 0 referências à chave; carregador de mixins. |
 | **Scala 2.11.1** | **SEM INTERAÇÃO** | 0 referências; dependência do DBC. |
-| **Forge 10.13.4.1614 / Java 8** | **APROVADO** | Todo o bytecode gerado tem versão de classe ≤ 52; `-Xverify:all` na suíte e no pacote de stats. |
+| **Forge 10.13.4.1614 / Java 8** | **APROVADO** | Todo o bytecode gerado tem versão de classe ≤ 52; `-Xverify:all` na suíte. |
 
 ---
 
-## 4. Ars Magica 2 e `S1DPacketEntityEffect` — o que foi comprovado
+## 4. Ars Magica 2 e `S1DPacketEntityEffect`
 
-### 4.1 O que o transformador do AM2 faz (comprovado no bytecode)
+### 4.1 Como a transformação é registrada (comprovado no bytecode)
 
-`META-INF/MANIFEST.MF` do AM2 declara `FMLCorePlugin: am2.preloader.AM2PreloaderContainer`.
-`am2.preloader.BytecodeTransformers.transform(String, String, byte[])` despacha por
-`transformedName` e, para `net.minecraft.network.play.server.S1DPacketEntityEffect`:
+O artefato AM2 usado nas investigações neste projeto é `am25_nocofh.jar`. O manifesto dele declara:
 
 ```text
-541: ldc "net.minecraft.network.play.server.S1DPacketEntityEffect"
-543: String.equals
-546: ifeq 624                       // nome não bate -> não faz nada
-549: getstatic AM2PreloaderContainer.foundDragonAPI
-552: ifne 624                       // DragonAPI presente -> PULA a transformação
-...
-617: invokespecial alterS1DPacketEntityEffect([BZLjava/lang/String;)[B
+FMLCorePlugin: net.tclproject.mysteriumlib.asm.fixes.MysteriumPatchesF
+FMLCorePluginContainsFMLMod: true
 ```
 
-Dentro de `alterS1DPacketEntityEffect` (pares deobf/obf):
+Ou seja: **não** é o `am2.preloader.AM2PreloaderContainer` do AM2 original — é uma variante
+modificada, e o coremod ativo é o da biblioteca Mysterium.
+
+Cadeia de chamada, confirmada por `javap`:
 
 ```text
-lê  readByte ()B   -> substitui por readInt ()I
-grava writeByte(I) -> substitui por writeInt(I)
-classe PotionEffect / handler (Lnet/.../S1DPacketEntityEffect;)V
+MysteriumPatchesFixLoaderMagicka.getASMTransformerClass()
+    -> { FirstClassTransformer, am2.preloader.BytecodeTransformers }
+BytecodeTransformers.transform(name, transformedName, bytes)
+    transformedName.equals("net.minecraft.network.play.server.S1DPacketEntityEffect")
+    if (CustomLoadingPlugin.foundDragonAPI)               -> não faz nada
+    if (checkIsDragonApiFilePresent())                    -> não faz nada
+    LogHelper.info("Core: Altering definition of " + nome)
+    alterS1DPacketEntityEffect(bytes, obfuscated, nome)
 ```
 
-Ou seja: a hipótese da auditoria anterior sobre o **mecanismo** está correta — o AM2 troca o id do
-efeito de 1 para 4 bytes nos dois sentidos **do lado onde a transformação roda**.
+Dentro de `alterS1DPacketEntityEffect` (bytecode, pares obf/deobf):
 
-`foundDragonAPI` é ligado quando algum **nome de arquivo** em `mods/` contém `dragonapi`
-(`String.contains("dragonapi")`). Nenhum JAR deste modpack tem isso no nome, então esse guarda **não**
-é a explicação.
+```text
+readByte ()B   -> readInt  ()I     // id do efeito na leitura
+writeByte (I)  -> writeInt (I)     // id do efeito na escrita
+classe alvo: net/minecraft/network/play/server/S1DPacketEntityEffect
+```
 
-### 4.2 O que os logs mostram (e o que eles não mostram)
+### 4.2 Os dois guardas são independentes do lado
+
+| Guarda | Como é decidido | Depende do lado? |
+|---|---|---|
+| `CustomLoadingPlugin.foundDragonAPI` | `coremodList.contains("DragonAPIASMHandler")` **ou** nome de arquivo em `mods/` contendo `dragonapi` | **não** |
+| `BytecodeTransformers.checkIsDragonApiFilePresent()` | varre `new File(".")` recursivamente e casa o **caminho absoluto** com `DragonAPI`/`dragonapi`/`Dragonapi` terminando em `.jar` | **não** (depende do conteúdo do diretório de trabalho) |
+
+Nenhum diretório deste projeto contém arquivo com "dragonapi" no nome (`find . -iname "*dragonapi*"`
+→ 0 resultados). Com o mesmo conjunto de mods nos dois lados, os dois guardas avaliam igual.
+
+### 4.3 O que os logs mostram — e o que eles não provam
 
 | Log | Linha `Core: Altering definition of ...S1DPacketEntityEffect` |
 |---|---|
-| `invest-client.log` | **presente** (20:56:56) |
-| `rerun-client.log` | **presente** (21:10:06) |
-| `loadtest-client-VulgoFerd.log` | **presente** (20:06:05) |
-| `invest-server.log` | **ausente** (0 ocorrências da string) |
-| `invest-server2.log` (com AM2) | **ausente** — só `net.minecraft.world.World` foi alterado |
-| `rerun-server.log`, `rerun-server2.log` | **ausentes** |
+| `invest-client.log` | presente (20:56:56) |
+| `rerun-client.log` | presente (21:10:06) |
+| `loadtest-client-VulgoFerd.log` | presente (20:06:05) |
+| `invest-server.log`, `invest-server2.log`, `rerun-server.log`, `rerun-server2.log` | **ausente** (0/4) |
 
-**Correção da auditoria anterior:** o relatório de 2026-12-04 afirmava que a linha
-`Core: Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect` estava
-"confirmada" no log do servidor. Ela **não está em nenhum log de servidor** desta máquina. A
-conclusão "B4 RESOLVIDO" não se sustenta com a evidência disponível.
+A linha é escrita **no momento em que a classe é transformada**, isto é, quando o FML carrega
+`S1DPacketEntityEffect`. Em servidor dedicado essa classe só é carregada quando um efeito de poção
+precisa ser enviado. Logo:
 
-### 4.3 Veredito
+- ausência da linha no servidor **não prova** que a transformação não roda ali;
+- prova apenas que, naquelas sessões, a classe não passou pelo transformador — o caso mais simples
+  é ela nunca ter sido carregada (nenhum efeito enviado).
 
-**NÃO VERIFICADO.** O que se sabe:
+A conclusão anterior deste projeto ("B4 resolvido, linha confirmada no servidor") estava errada e
+foi corrigida na rodada 2. A conclusão oposta — "o servidor comprovadamente não transforma" — também
+não é sustentada: nenhum dos dois logs prova o estado da transformação no servidor.
 
-- o transformador existe e reescreve o formato de fio quando roda (§4.1);
-- o cliente roda a transformação (§4.2);
-- o servidor **não** dá sinal de tê-la rodado (§4.2), e o crash observado (cliente lendo 4 bytes
-  onde o servidor gravou 1) é exatamente a assinatura dessa assimetria.
+### 4.4 Divergência mais provável entre cliente e servidor
 
-Verificação a fazer em jogo, com um comando só, antes de homologar:
+O crash de 2026-12-03 (cliente lendo 4 bytes onde o servidor gravou 1) é a assinatura exata de um
+lado transformado e o outro não. Como os guardas não dependem do lado, a explicação que resta é
+**artefato diferente em cada lado**: o AM2 do projeto declara um coremod que **não** é o do AM2
+original (§4.1). Se cliente e servidor carregarem JARs AM2 distintos (ou um deles com o coremod
+reempacotado), só um lado registra `BytecodeTransformers`.
 
-```bash
-grep "Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect" \
-     logs/latest.log
-```
+Nenhum JAR do NanatsuCore toca `S1DPacketEntityEffect` (0 referências nos três; checagem em
+`TEST_RESULTS.md` §5), então o patch set não pode causar nem duplicar essa transformação.
 
-Se a linha aparecer no servidor, os dois lados falam o mesmo formato e o crash deixa de ter essa
-causa. Se **não** aparecer, a assimetria persiste e o modpack precisa ser ajustado (mesmo conjunto de
-mods nos dois lados, ou remoção do AM2 de ambos) antes de qualquer uso público.
+### 4.5 Veredito e fechamento
 
-Nenhum JAR do NanatsuCore toca `S1DPacketEntityEffect` (0 referências nos três JARs), então o patch
-set não pode causar nem duplicar essa transformação: o problema é de modpack, não do BigTP.
+**NÃO VERIFICADO.** Três checagens fecham o item, todas de uma linha:
+
+1. **Mesmo AM2 nos dois lados:** comparar o SHA-256 do JAR AM2 em `mods/` do cliente e do servidor.
+   Diferente → é a causa; igualar os arquivos.
+2. **Servidor carregou a classe:** com um efeito de poção aplicado em um jogador conectado, o log do
+   servidor precisa conter
+   `Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect`.
+3. **Sem transformação parcial:** conferir que a linha aparece **ou** nos dois lados **ou** em
+   nenhum. Um lado só é incompatível por definição.
+
+Até as três passarem, o modpack não deve ser liberado com AM2.
 
 ---
 
@@ -134,13 +153,10 @@ set não pode causar nem duplicar essa transformação: o problema é de modpack
 
 Não foram analisados, e portanto **não são declarados compatíveis**:
 
-- os mods presentes apenas no cliente e ausentes da pasta `mods/` do servidor de teste (witchery,
-  wizardry, journeymap, NEI, Waila, Schematica, armourersWorkshop, entre outros da lista de 42 mods do
-  handshake);
+- os mods presentes apenas no cliente (witchery, wizardry, journeymap, NEI, Waila, Schematica,
+  armourersWorkshop, entre outros da lista de 42 mods do handshake);
 - qualquer addon que grave TP por reflexão/NBT próprio sem citar a chave literal;
 - Kits de script (CustomNPCs) que usem `setTP` — ver §3.
-
-Repetir a varredura da §2 na pasta `mods/` do cliente é o próximo passo barato para fechar isso.
 
 ---
 
@@ -150,5 +166,4 @@ Repetir a varredura da §2 na pasta `mods/` do cliente é o próximo passo barat
 2. Cliente e servidor no **mesmo protocolo 2** (`JRMCore-*-bigtp-rebuild.jar` idêntico).
 3. Um único JAR por mod id em cada pasta `mods/`
    (`bash BIGTP_REBUILD/tools/check_mods_duplicados.sh`).
-4. AM2: presente **nos dois lados** ou ausente **nos dois lados** — e confirmar a linha do §4.3 no
-   log do servidor.
+4. AM2: **mesmo arquivo** (mesmo SHA-256) nos dois lados — e a checagem de §4.5 antes de liberar.

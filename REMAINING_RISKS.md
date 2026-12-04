@@ -1,6 +1,6 @@
 # Riscos residuais — NanatsuCore / BigTP
 
-Atualizado em 2026-12-04 (rodada 2). Só entra aqui risco **não eliminado** ou **não comprovável** no
+Atualizado em 2026-12-04 (rodada 3). Só entra aqui risco **não eliminado** ou **não comprovável** no
 ambiente. Nada sai daqui sem teste e evidência registrados.
 
 Regra de leitura: risco "mitigado" significa que o dano foi limitado e registrado, **não** que o
@@ -10,87 +10,99 @@ problema desapareceu.
 
 ## 1. Abertos
 
-### B4 — AM2 `S1DPacketEntityEffect` sem comprovação no servidor (ALTO)
+### B4 — AM2 `S1DPacketEntityEffect` sem prova nos dois lados (ALTO)
 
-**O que se sabe (bytecode):** `am2.preloader.BytecodeTransformers.alterS1DPacketEntityEffect`
-substitui `PacketBuffer.readByte()B → readInt()I` e `writeByte(I) → writeInt(I)` dentro de
-`S1DPacketEntityEffect`, para o id do efeito. A transformação é pulada quando algum arquivo em
-`mods/` contém `dragonapi` no nome (nenhum contém).
+**O que está comprovado (bytecode):** `am2.preloader.BytecodeTransformers` transforma
+`net.minecraft.network.play.server.S1DPacketEntityEffect` reescrevendo o id do efeito de 1 para 4
+bytes na leitura e na escrita, e é registrado por
+`MysteriumPatchesFixLoaderMagicka.getASMTransformerClass()`.
 
-**O que os logs mostram:**
+**O que também está comprovado:** os dois guardas da transformação
+(`CustomLoadingPlugin.foundDragonAPI` e `checkIsDragonApiFilePresent()`) **não dependem do lado** —
+dependem apenas de nomes de arquivo em `mods/` e do diretório de trabalho. Nenhum arquivo deste
+projeto casa com "dragonapi".
 
-| Log | Transformação do `S1DPacketEntityEffect` |
-|---|---|
-| `invest-client.log`, `rerun-client.log`, `loadtest-client-VulgoFerd.log` | **aplicada** (3/3) |
-| `invest-server.log`, `invest-server2.log`, `rerun-server.log`, `rerun-server2.log` | **não registrada** (0/4; com AM2 instalado, só `World` foi alterado) |
+**O que os logs mostram:** transformação aplicada em 3/3 logs de **cliente** e registrada em 0/4 logs
+de **servidor**. Como a linha é escrita no carregamento da classe, a ausência no servidor é
+compatível com "a classe nunca foi carregada ali" (nenhum efeito de poção enviado). Ela **não prova**
+que o servidor não transforma.
 
-**Correção de registro:** a versão anterior deste documento (e `MULTIPLAYER_LOAD_TEST.md`) afirmava
-B4 "RESOLVIDO" com base em uma linha de log "confirmada" no servidor. Essa linha **não existe** nos
-logs de servidor. A conclusão anterior não é sustentada pela evidência.
+**Risco real:** o crash de 2026-12-03 (cliente lendo 4 bytes onde o servidor gravou 1) exige um lado
+transformado e o outro não. Como os guardas não dependem do lado, a causa restante é **artefato AM2
+diferente em cada lado** — e o AM2 usado neste projeto (`am25_nocofh.jar`) declara
+`FMLCorePlugin: net.tclproject.mysteriumlib.asm.fixes.MysteriumPatchesF`, que **não** é o coremod do
+AM2 original.
 
-**Estado:** NÃO VERIFICADO. O crash de 2026-12-03 (cliente lendo 4 bytes onde o servidor gravou 1)
-é consistente com a assimetria, e não há prova de que ela tenha sido eliminada.
+**Estado:** NÃO VERIFICADO. **Fechamento:** (1) mesmo SHA-256 do JAR AM2 nos dois lados; (2) com um
+efeito de poção aplicado, a linha `Altering definition of
+net.minecraft.network.play.server.S1DPacketEntityEffect` no log do servidor; (3) linha presente nos
+**dois** lados ou em **nenhum**. Detalhe em `COMPATIBILITY_MATRIX.md` §4.
 
-**Fechamento:** com um cliente conectado e AM2 nos dois lados, verificar no log do servidor a linha
-`Core: Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect`. Ausente → a
-assimetria persiste e o modpack precisa ser corrigido (mesmo conjunto de mods nos dois lados, ou AM2
-fora dos dois).
+### R2 — Recompensa de TP: a origem do valor (ALTO → MÉDIO, reformulado)
 
-Nenhum JAR do projeto referencia `S1DPacketEntityEffect` (0 referências nos três): o risco é de
-modpack, não do BigTP.
+**Correção de premissa desta rodada.** O valor aplicado em `JRMCorePacHanS.handleData` **não vem do
+cliente**. No bytecode original, o caminho da recompensa (tipo de pacote 80) é:
 
-### R2 — Recompensa de TP originada no cliente (ALTO, mitigado)
+```text
+587  getstatic JRMCoreConfig.ssc                 // tabela de recompensas do SERVIDOR
+610  ssc.split(";")                              // -> entradas por código de compra
+786  parseInt(local16[id])                       // contador de usos, do SERVIDOR
+796  local10 - local17 ; iflt -> aborta          // saldo de compras, do SERVIDOR
+881  getUrlContents(ssurl + ... )                // validação remota, do SERVIDOR
+919  local15[id].substring(0,2).contains("TP")   // tipo da recompensa, do SERVIDOR
+948  getInteger("jrmcTpint")                     // saldo atual
+957  parseInt(local15[id].substring(2))          // VALOR da recompensa, do SERVIDOR
+993  setInteger("jrmcTpint", 22)                 // gravação (hoje: gainCompat)
+```
 
-O valor de TP de `JRMCorePacHanS.handleData` vem do cliente. Desde esta rodada, `TpIngress` valida
-antes de alterar o saldo:
+O cliente envia apenas o **código de compra** (`data`) e o tipo (80). O valor nasce de
+`JRMCoreConfig.ssc` e a autorização de uso vem do contador do servidor e da resposta remota
+("has used up"). Portanto o servidor **já é autoridade** do valor nesse caminho.
 
-- `<= 0` → recusado (log `INGRESS`, contador);
-- `> 2.000.000.000` → limitado ao teto original por evento;
-- `-Dbigtp.maxgain=<n>` permite baixar o teto administrativamente.
+**O que continua aberto:**
 
-**Continua aberto:** um cliente modificado pode **repetir** um pacote válido. Recalcular a recompensa
-no servidor exigiria reescrever o caminho de recompensa do JRMCore (mudança de sistema funcional,
-fora do escopo). Mitigação operacional: usar permissão de operador para `/jrmctp` e monitorar o log
-`INGRESS`/`SYNCPERIODIC`.
+- um cliente modificado pode **repetir** a solicitação; a defesa é o contador de usos e a resposta
+  remota, não o BigTP. Se `ssurl`/`ssc` estiverem vazios (config padrão), o caminho inteiro é
+  inerte;
+- um operador que configure `ssc` com valor absurdo é limitado por `TpIngress` (teto de 2e9 por
+  evento);
+- requisições HTTP repetidas continuam possíveis (custo de rede, sem ganho sem código válido).
+
+**Mitigação implementada:** `TpIngress` recusa `<= 0`, limita a 2e9 e registra cada ganho aceito
+(`INGRESS ACCEPT delta=... balance=...`), o que torna uma repetição visível no `bigtp-debug.log`.
 
 ### R1 — Addons que gravam `jrmcTpint` absoluto (MÉDIO)
 
 Varredura dos 10 JARs de `mods/` do servidor: só JRMCore (7 classes originais), NPCDBC (1) e
-**CustomNPCs (1)** citam a chave. JRMCore e NPCDBC estão no patch set; CustomNPCs não.
-
-`noppes.npcs.scripted.entity.ScriptDBCPlayer`:
-
-```text
-setTP(int v): getEntityData().getCompoundTag("PlayerPersisted").setInteger("jrmcTpint", v)
-getTP()    : getEntityData().getCompoundTag("PlayerPersisted").getInteger("jrmcTpint")
-```
-
-`JRMCoreH.nbt(player, "pres")` devolve exatamente esse composto, então a API mexe no TP real. Sob o
-BigTP: `getTP()` devolve o espelho (satura em 2.147.483.647) e `setTP()` **não altera o saldo** (a
-autoridade `jrmcTpL` não é tocada e o espelho é reescrito na próxima leitura). Não há corrupção nem
-perda, mas a escrita por script fica inerte.
-
-Não corrigido de propósito: exigiria patchear um quarto JAR (CustomNPCs) e mudar semântica de API de
-terceiro. Recomendação: usar `/jrmctp` em scripts.
+**CustomNPCs (1)** citam a chave. `ScriptDBCPlayer.setTP(int)` grava `jrmcTpint` absoluto no composto
+real; `getTP()` lê o espelho. Sob o BigTP: leitura saturada em 2.147.483.647, escrita **inerte** (a
+autoridade `jrmcTpL` não é tocada). Sem corrupção nem perda; a API de script fica sem efeito de
+escrita. Correção exigiria patchear um quarto JAR e mudar semântica de terceiro — fora do escopo.
 
 ### R6 — `NPCDBC.DBCData.TP` é `int` (MÉDIO)
 
-O espelho do NPC continua 32 bits. Um NPC com TP acima de 2.147.483.647 vê o valor saturado nas
-telas que leem o campo `int`; `StatSheetGui` já lê `curTPLong`. Não alterado para não mudar a API do
-addon.
+O espelho do NPC continua 32 bits; um NPC acima de 2.147.483.647 vê valor saturado nas telas que
+leem o campo `int`. `StatSheetGui` já lê `curTPLong`. Não alterado para não mudar a API do addon.
 
 ### R15 — Servidor não identifica cliente antigo (MÉDIO)
 
-O pacote de estatísticas é somente servidor→cliente; o cabeçalho de protocolo protege o **cliente**
-novo contra servidor antigo, mas o servidor não tem como recusar um cliente stock antes de enviar.
-Playerdata do servidor não é afetado; a HUD do cliente antigo mostra valor errado. Mitigação: os três
-JARs são distribuídos juntos (protocolo 2 nos dois lados), conferindo SHA-256.
+O pacote de estatísticas é somente servidor→cliente. O cabeçalho protege o **cliente novo** contra
+servidor antigo; o servidor não tem como recusar um cliente stock. Playerdata do servidor não é
+afetada; a HUD do cliente antigo mostra valor errado. Mitigação: distribuir os três JARs juntos,
+conferindo SHA-256.
 
 ### B3 — Sem carga nem sessão longa (lacuna de evidência)
 
-Nenhuma medição de TPS/MSPT/CPU/GC ou sessão longa com o número de jogadores do servidor. Fora do
-escopo por instrução; **não** deve ser lido como "capacidade aprovada". O único número medido até
-hoje (build anterior) é de 1 jogador: 20 TPS, MSPT 4,94–8,88 ms, RSS ~1,93 GB.
+Nenhuma medição de TPS/MSPT/CPU/GC com o número de jogadores do servidor, por instrução (o hardware
+não comporta). **Não** deve ser lido como "capacidade aprovada". O único número medido até hoje
+(build anterior, 1 jogador): 20 TPS, MSPT 4,94–8,88 ms, RSS ~1,93 GB.
+
+### R18 — AM2 é o único mod do modpack que reescreve classe de rede vanilla (MÉDIO)
+
+Varredura do projeto: nenhum JAR do NanatsuCore referencia `S1DPacketEntityEffect`. O AM2 é o único
+que reescreve uma classe de rede vanilla, e o faz por nome de arquivo/diretório. Qualquer mudança de
+`mods/` (renomear, mover, adicionar DragonAPI) muda o resultado da transformação nos dois lados ao
+mesmo tempo. Registrar o SHA-256 do JAR AM2 junto com o dos três JARs do BigTP.
 
 ---
 
@@ -99,14 +111,14 @@ hoje (build anterior) é de 1 jogador: 20 TPS, MSPT 4,94–8,88 ms, RSS ~1,93 GB
 | # | Item | Motivo |
 |---|---|---|
 | R5 | HUD/telas não inspecionadas visualmente | sem sessão in-game nesta rodada |
-| R8 | Migração de playerdata real não reexecutada com este build | ferramenta existe; execução sobre save real pendente |
+| R8 | Migração em playerdata **real do mundo ativo** | executada em **cópia** (5 arquivos) nesta rodada; o mundo ativo não foi tocado por instrução |
 | R9 | `handleTech`, `handleQuad`, `/jrmc accept` sem teste em jogo | idem |
-| R10 | Atributos/upgrade (`attrCstLong`, `affordUpgrade`) sem teste em jogo | idem |
+| R10 | Atributos/upgrade sem teste em jogo | idem |
 | R11 | `-Dbigtp.log=0` em jogo | testado só em JVM de teste (PASS) |
 | R13 | `-Xverify:all` nas classes que referenciam Minecraft | nomes MCP só resolvem sob FML; feito para o pacote de stats |
 | R14 | Outra JVM/SO/instalação limpa | não executado |
 | R16 | `S1DPacketEntityEffect` de ponta a ponta com efeito aplicado | sem display para LWJGL |
-| R17 | Mods que só existem no cliente (witchery, wizardry, journeymap, NEI…) | fora da varredura de `mods/` do servidor |
+| R17 | Mods que só existem no cliente | fora da varredura de `mods/` do servidor |
 
 ---
 
@@ -114,13 +126,10 @@ hoje (build anterior) é de 1 jogador: 20 TPS, MSPT 4,94–8,88 ms, RSS ~1,93 GB
 
 | Item | Como foi fechado |
 |---|---|
-| B2 — sem versionamento de protocolo | cabeçalho magic+versão, validação antes dos campos, 8 testes, 3 checagens no verificador (resta R15) |
-| Log sem limite / sem rotação | `BigTpLog` com rotação 1 MiB, colapso de repetidas, `-Dbigtp.log=0` (testes + JVM separada) |
-| Diretório do log ausente | `mkdirs` + teste |
-| Vazamento de referência de jogador | chave por UUID + expiração 10 min; agora com 5.000 ciclos e 2.000 expirações testados |
-| Espelho INT sobrescrevendo LONG | teste novo prova o contrário |
-
----
+| Frame truncado **depois** do cabeçalho (fase 3) | `Protocol.checkFrameSize(readableBytes, attrs)`: recusa antes de `readLong`, nomeando os dois tamanhos; 1 teste novo + checagem no verificador |
+| Ganho aceito sem trilha de auditoria (fase 2) | linha `INGRESS ACCEPT delta=... balance=...`; 1 teste novo |
+| Repetição/valor excessivo sem teste (fase 2) | 2 testes: replay por evento e escrita legada saturada como no-op |
+| Migração de playerdata | executada em cópia de 5 arquivos reais: 1 migrado (2.147.483.647 → 899.998.438.457.555), 0 falhas, origem intacta por hash |
 
 ## 4. Regras deste documento
 

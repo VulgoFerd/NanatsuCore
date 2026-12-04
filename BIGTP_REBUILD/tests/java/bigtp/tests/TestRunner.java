@@ -78,6 +78,8 @@ public final class TestRunner {
                 ProtocolTests::acceptsCurrentVersion);
         runner.run("protocol: a truncated frame is refused",
                 ProtocolTests::refusesTruncatedFrame);
+        runner.run("protocol: a frame ending inside the payload is refused",
+                ProtocolTests::refusesAFrameThatEndsInsideThePayload);
         runner.run("protocol: a stock (headerless) packet is refused",
                 ProtocolTests::refusesStockPacket);
         runner.run("protocol: an older layout is refused",
@@ -102,6 +104,12 @@ public final class TestRunner {
                 TpIngressTests::repeatedPacketsAccumulateOneCapEach);
         runner.run("ingress: other keys are forwarded untouched",
                 TpIngressTests::otherKeysAreForwardedUntouched);
+        runner.run("ingress: a replay cannot exceed one event per call",
+                TpIngressTests::aReplayCannotExceedOneEventPerCall);
+        runner.run("ingress: a stale saturated legacy write is a no-op",
+                TpIngressTests::aStaleSaturatedLegacyWriteCannotRaiseTheBalance);
+        runner.run("ingress: accepted gains are logged",
+                TpIngressTests::acceptedGainsAreLogged);
         runner.run("patch: both confirmation messages read the long balance",
                 bigtp.patcher.MessageRewriteTest::rewritesBothMessages);
         runner.run("patch: the delta stays on the int overload",

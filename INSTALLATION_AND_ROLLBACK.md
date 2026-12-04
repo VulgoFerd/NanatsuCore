@@ -1,11 +1,11 @@
 # Instalação e rollback — BigTP
 
-## 1. JARs necessários (conjunto compatível único — build 2026-12-04)
+## 1. JARs necessários (conjunto compatível único — build 2026-12-04, rodada 3)
 
 | Arquivo | Bytes | SHA-256 |
 |---|---:|---|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.580.759 | `896e613251247c734fe702a8dca98c35611556c024be0387b365395869f0e164` |
-| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.158.068 | `c080b36548ec137aebedd92f483eb720132e009d8ea0c85d13c09ff8d02b575f` |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.581.135 | `5eb8b07412d6da8f470a57182fc0f0180ee54dc96eed4470d6ef8a32d4b7a2e6` |
+| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.158.437 | `7069bfa908c42027c4389fd1d5687476d00ea5a46a068e0cf7158c25f3500d0d` |
 | `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | 15.177.093 | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` |
 
 - Cliente e servidor precisam dos **três** JARs, com exatamente estes nomes (nomes do build).
@@ -28,7 +28,7 @@
 | NPCDBC | 1.2.1-hotfix1 (**somente** o JAR `-bigtp-rebuild`) |
 | CustomNPC+ | 1.11.1 (não modificado; `setTP` de script fica inerte, ver `COMPATIBILITY_MATRIX.md`) |
 | UniMixins / Scala | 1.7.10-0.1.17 / 2.11.1 (não modificados) |
-| Ars Magica 2 | 1.4.0.009 **nos dois lados** (cliente e servidor) — e conferir §2.1 |
+| Ars Magica 2 | **o mesmo arquivo** (mesmo SHA-256) nos dois lados — e conferir §2.2 |
 
 ### 2.1 Protocolo de rede (versão mínima)
 
@@ -52,15 +52,19 @@ O log de inicialização registra a versão falada (`PROTOCOL protocol v2 (magic
 
 ### 2.2 Ars Magica 2 — verificação obrigatória
 
-Com AM2 nos dois lados, o servidor precisa mostrar no log:
+1. **Mesmo arquivo nos dois lados:** comparar o SHA-256 do JAR do AM2 em `mods/` do cliente e do
+   servidor. Diferente é a causa mais provável do crash de efeito de poção (o AM2 usado neste projeto
+   declara o coremod `net.tclproject.mysteriumlib.asm.fixes.MysteriumPatchesF`, não o do AM2
+   original).
+2. **Mesma transformação nos dois lados:** com um efeito de poção aplicado, o log de cada lado deve
+   conter (ou não conter em **nenhum** dos dois):
 
-```text
-Core: Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect
-```
+   ```text
+   Core: Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect
+   ```
 
-Se a linha **não** aparecer no servidor e aparecer no cliente, os dois lados falam formatos
-diferentes para efeitos de poção e o cliente cai ao receber um efeito. Ver
-`COMPATIBILITY_MATRIX.md` §4. Não libere o servidor sem essa checagem.
+Um lado com a linha e o outro sem é incompatível: o cliente lê 4 bytes onde o servidor gravou 1.
+Ver `COMPATIBILITY_MATRIX.md` §4. Não libere o servidor sem essa checagem.
 
 ## 3. Instalação no servidor
 
@@ -120,7 +124,19 @@ A sincronização condicional do `jrmcTplong` (só quando a chave já existia co
 antiga acompanhar o saldo nos saves que vieram da linhagem anterior, mas **não** se deve presumir que
 ela esteja atualizada em saves criados pela implementação nova (esses nunca ganham a chave).
 
-**Build imediatamente anterior (para rollback de uma geração):**
+**Build imediatamente anterior (rodada 2, para rollback de uma geração):**
+
+| Arquivo | Bytes | SHA-256 |
+|---|---:|---|
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.580.759 | `896e613251247c734fe702a8dca98c35611556c024be0387b365395869f0e164` |
+| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.158.068 | `c080b36548ec137aebedd92f483eb720132e009d8ea0c85d13c09ff8d02b575f` |
+| `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | 15.177.093 | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` |
+
+É o mesmo protocolo 2; difere só na validação do tamanho total do frame e na linha de log do ganho
+aceito. Cliente e servidor podem ficar em gerações diferentes **sem** quebrar o fio (o cabeçalho é o
+mesmo), mas o par deve ser atualizado junto.
+
+**Build de duas gerações atrás (sem cabeçalho de protocolo):**
 
 | Arquivo | Bytes | SHA-256 |
 |---|---:|---|

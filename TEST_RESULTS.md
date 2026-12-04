@@ -35,15 +35,26 @@ PASSED: 74
 FAILED: 0
 ```
 
-74 casos, **74 aprovados, 0 reprovados**. Eram 52; 22 são novos desta rodada:
+78 casos, **78 aprovados, 0 reprovados**. Eram 52 antes da rodada 2; 22 entraram lá e 4 nesta
+rodada:
 
-| Grupo | Casos novos |
+| Grupo | Casos |
 |---|---:|
-| `store` (persistência, espelho, Long.MAX) | 3 |
-| `access` (ciclos de vida, expiração em escala) | 2 |
-| `log` (diretório ausente, redirecionamento da suíte) | 2 |
-| `protocol` (versão do pacote) | 8 |
-| `ingress` (valor de TP do cliente) | 7 |
+| `store` (persistência, espelho, Long.MAX) | 19 |
+| `migrate` (dados antigos) | 15 |
+| `access` (ciclos de vida, expiração em escala) | 7 |
+| `log` (suíte, diretório, rotação, colapso) | 7 |
+| `protocol` (versão e tamanho do pacote) | 9 |
+| `ingress` (valor de TP da recompensa) | 10 |
+| `patch`/`guard` (forma do bytecode) | 11 |
+| **total** | **78** |
+
+O teste do log desativado roda em JVM separada e não entra nesta contagem (ver §2.1).
+
+Os 4 desta rodada: `protocol: a frame ending inside the payload is refused`,
+`ingress: a replay cannot exceed one event per call`,
+`ingress: a stale saturated legacy write is a no-op`,
+`ingress: accepted gains are logged`.
 
 Casos relevantes para os critérios de aprovação:
 
@@ -56,8 +67,11 @@ Casos relevantes para os critérios de aprovação:
 - `access: 2000 stale entries expire in one sweep`.
 - `log: rotates at the size limit`, `log: collapses repeated lines`,
   `log: creates a missing directory`, `log: an unwritable path never throws`.
-- `protocol: *` — aceita v2; recusa frame truncado, pacote stock sem magic, v1, v3 e versão absurda;
-  registra a recusa no log.
+- `protocol: *` — aceita v2; recusa frame truncado (inclusive **um byte abaixo do tamanho total**),
+  pacote stock sem magic, v1, v3 e versão absurda; registra a recusa no log.
+- `ingress: a replay cannot exceed one event per call` — três requisições com `Integer.MAX_VALUE`
+  somam três tetos, nunca um múltiplo maior; `a stale saturated legacy write is a no-op` — escrita
+  legada absoluta com o espelho saturado não altera a autoridade.
 - `ingress: an invalid amount cannot raise the balance` — negativo, zero, `Integer.MIN_VALUE`
   ignorados; `Integer.MAX_VALUE` limitado a 2e9.
 - `guard: *` e `patch: *` (11 casos, já existentes) — forma do bytecode de `handleData` antes de
@@ -84,7 +98,7 @@ Precisa de JVM separada porque a flag é lida uma única vez na inicialização 
 
 | JAR | Classes lidas | Classes reprovadas | Métodos com falha | Checagens |
 |---|---:|---:|---:|---|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 362 | 0 | 0 | **41 passed, 0 failed** |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 362 | 0 | 0 | **42 passed, 0 failed** |
 | `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 521 | 0 | 0 | **10 passed, 0 failed** |
 | `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | 838 | 0 | 0 | **10 passed, 0 failed** |
 
@@ -100,6 +114,7 @@ Checagens novas desta rodada:
 - `PStats2.toBytes writes the protocol magic before the payload` — PASS
 - `PStats2.toBytes writes the protocol version before the payload` — PASS
 - `PStats2.fromBytes validates the header before reading the payload` — PASS
+- `PStats2.fromBytes validates the full frame size (header + body)` — PASS
 - `no TP write outside handleData is fed by a client-parsed amount` — PASS (0 sítios)
 
 `TpVerifier` prova validade de bytecode e presença do patch. **Não** prova comportamento em jogo.
@@ -165,9 +180,34 @@ gerado e verificado pela JVM; suíte de 74 casos verde.
 
 | Arquivo | Bytes | SHA-256 |
 |---|---:|---|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.580.759 | `896e613251247c734fe702a8dca98c35611556c024be0387b365395869f0e164` |
-| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.158.068 | `c080b36548ec137aebedd92f483eb720132e009d8ea0c85d13c09ff8d02b575f` |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.581.135 | `5eb8b07412d6da8f470a57182fc0f0180ee54dc96eed4470d6ef8a32d4b7a2e6` |
+| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.158.437 | `7069bfa908c42027c4389fd1d5687476d00ea5a46a068e0cf7158c25f3500d0d` |
 | `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | 15.177.093 | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` |
 
-Build determinístico (timestamp fixo e ordem ordenada): reexecutar `tools/build.sh` com os mesmos
-`originals/` reproduz estes hashes.
+Build determinístico (timestamp fixo e ordem ordenada): duas execuções consecutivas de
+`tools/build.sh` com os mesmos `originals/` produziram estes mesmos hashes.
+
+---
+
+## 8. Migração de playerdata em cópia (executada nesta rodada)
+
+Entrada: cópia de `AUDITORIA_DBC/AM25_Test_Server/_backup_playerdata_20261203_210200/playerdata`
+(5 arquivos) em `/tmp/pd_in`; saída em `/tmp/pd_out`.
+
+```bash
+java -cp "build/tool-classes;build/classes" bigtp.migrate.PlayerdataMigration \
+     --in /tmp/pd_in --out /tmp/pd_out --apply --report /tmp/pd_report.txt
+```
+
+```text
+resumo: arquivos=5 migrados=1 valor_alterado=1 ignorados=0 falhas=0
+```
+
+| Arquivo | `jrmcTpint` / `jrmcTplong` antes | `jrmcTpL` depois | Outras chaves |
+|---|---:|---:|---|
+| `185c2048-…` | 2.147.483.647 / 899.998.438.457.555 | **899.998.438.457.555** | intactas |
+| `5ed16a47-…` | 522.000.000 | 522.000.000 | intactas |
+| `3fe964d7-…`, `c9723cc3-…`, `821b7707-…` | 0 | 0 | intactas |
+
+`sha256sum` dos 5 arquivos de origem comparado antes e depois: **idêntico** — a origem não foi
+tocada.

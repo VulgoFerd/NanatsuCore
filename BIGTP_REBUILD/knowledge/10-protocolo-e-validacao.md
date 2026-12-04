@@ -31,7 +31,11 @@ offset 21  int[] PlyrAttrbts   (N × 4 bytes)
 ```
 
 Constantes em `bigtp.core.Protocol`: `MAGIC`, `CURRENT_VERSION`, `MIN_SUPPORTED` (2), `MAX_SUPPORTED`
-(2), `HEADER_BYTES` (8).
+(2), `HEADER_BYTES` (8), `FIXED_BODY_BYTES` (13 = 8 TP + 4 exp + 1 align).
+
+O tamanho total é `HEADER_BYTES + FIXED_BODY_BYTES + 4 × PlyrAttrbts.length`. A quantidade de
+atributos **não** vai no fio: os dois lados a derivam de `JRMCoreH.PlyrAttrbts.length`, então um peer
+com outro build só é detectável pelo cabeçalho e por esse tamanho esperado.
 
 `MIN_SUPPORTED`/`MAX_SUPPORTED` são uma faixa para permitir que um build futuro aceite o anterior de
 forma deliberada; hoje são iguais porque a versão 2 é a primeira com cabeçalho.
@@ -39,11 +43,15 @@ forma deliberada; hoje são iguais porque a versão 2 é a primeira com cabeçal
 ## 3. Ordem de validação no cliente (`fromBytes`)
 
 ```text
-Protocol.checkMinimumSize(buf.readableBytes())  // < 8 bytes -> recusa
+Protocol.checkFrameSize(buf.readableBytes(), PlyrAttrbts)  // < tamanho total -> recusa
 Protocol.checkMagic(buf.readInt())              // sem "BTP2" -> recusa (build stock/antigo)
 Protocol.checkVersion(buf.readInt())            // fora de [2,2] -> recusa nomeando os números
 ... só então ... readLong -> curTPLong ; mirror -> curTP ; readInt -> curExp ; readByte -> align
 ```
+
+`checkFrameSize` cobre o caso que `checkMinimumSize` deixava passar: um frame com cabeçalho válido e
+corpo cortado. A sobrecarga que recebe o array trata `null` como zero atributos, para não trocar
+`IndexOutOfBoundsException` por `NullPointerException`.
 
 Falha em qualquer passo lança `ProtocolException` **antes de atribuir qualquer campo**: `curTPLong`,
 `curTP`, `curExp` e `align` ficam intactos e o log recebe uma linha `PROTO ...` com o motivo. A
@@ -82,9 +90,15 @@ O único caminho em que um número de TP vem do cliente é `JRMCorePacHanS.handl
 `-Dbigtp.maxgain=<n>` permite baixar o teto (nunca acima de 2e9). O teto é **por evento**; o saldo
 acumulado não tem teto além de `Long.MAX_VALUE`.
 
-O que continua sem solução: a recompensa é calculada no cliente, então um cliente modificado pode
-repetir um pacote válido. Fechar isso exige mover o cálculo da recompensa para o servidor, o que o
-JRMCore original não oferece.
+**Correção de premissa (rodada 3).** O valor **não** nasce no cliente. Em `handleData` ele vem de
+`JRMCoreConfig.ssc` (offset 957: `parseInt(local15[id].substring(2))`), a autorização de uso vem do
+contador do servidor (786/796) e da resposta remota do `ssurl` (881), e o cliente envia apenas o
+código de compra. `TpIngress` é, portanto, defesa em profundidade contra config errada/valor absurdo,
+não a barreira principal.
+
+O que continua sem solução: um cliente modificado pode **repetir** a solicitação. Quem barra é o
+contador de usos do servidor e a resposta "has used up" — não o BigTP. Cada ganho aceito é registrado
+(`INGRESS ACCEPT delta=… balance=…`) para que a repetição apareça no log.
 
 ## 6. Como verificar em jogo
 

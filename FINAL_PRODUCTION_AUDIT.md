@@ -1,11 +1,11 @@
 # NanatsuCore — Auditoria final de produção (BigTP)
 
-**Data:** 2026-12-04 (rodada 2)
+**Data:** 2026-12-04 (rodada 3 — homologação)
 **Escopo:** `BIGTP_REBUILD/` — runtime `bigtp.core`, patcher, verificador, testes, JARs de `dist/`
-**Commit de partida:** `4f60445`
-**Natureza:** análise estática de bytecode + suíte offline + verificação pela JVM. **Sem** teste de
-carga e **sem** teste in-game nesta rodada. Nenhum JAR de produção foi substituído; nenhum save
-original foi tocado.
+**Commit de partida:** `8cd70c8`
+**Natureza:** análise estática de bytecode + suíte offline + verificação pela JVM + migração em
+**cópia** de playerdata real. **Sem** teste de carga e **sem** teste in-game nesta rodada. Nenhum JAR
+de produção foi substituído; nenhum save original foi tocado.
 
 ---
 
@@ -13,47 +13,36 @@ original foi tocado.
 
 # ⚠️ APROVADO COM RESSALVAS — para homologação
 
-O que está comprovado: persistência de 64 bits com o INT apenas como espelho, migração de saves
-antigos, versionamento e validação do protocolo de rede, validação do único valor de TP que vem do
-cliente, correção do vazamento de referências de jogador, log limitado e com rotação, build limpo e
-JARs verificáveis. Suíte de **74/74** casos e **61** checagens do verificador nos três JARs.
+O que está comprovado nesta rodada: persistência de 64 bits com o INT apenas como espelho, migração
+executada sobre cópia de playerdata real (5 arquivos, 1 com saldo acima de 32 bits), versionamento e
+validação do protocolo de rede **incluindo frame truncado depois do cabeçalho**, origem
+servidor-side do valor de recompensa de TP, build determinístico e JARs verificáveis. Suíte de
+**78/78** casos e **62** checagens do verificador nos três JARs.
 
 O que **não** está comprovado e impede o carimbo "APROVADO para produção":
 
-1. o **formato novo do pacote nunca rodou em jogo** (o cabeçalho de protocolo foi adicionado nesta
-   rodada e só foi exercitado offline);
-2. a **incompatibilidade do Ars Magica 2** com `S1DPacketEntityEffect` continua **NÃO VERIFICADA** —
-   e a evidência anterior de que estava resolvida **não existe nos logs** (§5);
+1. o **formato novo do pacote nunca rodou em jogo** (nesta rodada o frame mínimo foi ampliado);
+2. a **incompatibilidade do Ars Magica 2** continua **NÃO VERIFICADA** — o mecanismo está provado, a
+   simetria entre os dois lados não (§5);
 3. HUD, telas, `handleTech`/`handleQuad`/`/jrmc accept`/atributos não foram exercitados em jogo com
    este build;
 4. capacidade multiplayer não foi medida (fora do escopo por instrução — e não deve ser inferida).
 
 Não é **REPROVADO**: não há falha crítica conhecida no código do BigTP. É **APROVADO COM RESSALVAS**
-porque tudo o que o ambiente permite provar está provado e documentado, e o que falta está nomeado
-com o teste exato que o fecha.
+porque tudo o que o ambiente permite provar está provado e documentado.
 
 ---
 
-## 2. Pendências reais desta rodada (lista objetiva)
+## 2. O que mudou nesta rodada
 
-Levantadas **antes** de alterar código, a partir dos relatórios anteriores e do bytecode.
+| # | Problema | Causa raiz | Correção | Evidência |
+|---|---|---|---|---|
+| C6 | Frame que passa no cabeçalho mas termina antes do primeiro campo caía em `IndexOutOfBoundsException` do Netty, sem indicar o lado errado | `checkMinimumSize` validava só os 8 bytes do cabeçalho; o tamanho do corpo depende de `PlyrAttrbts.length`, conhecido só em runtime | `Protocol.checkFrameSize(readableBytes, attrs)` valida o tamanho **total** antes de `readLong`, com sobrecarga para o array (null-safe), emitido pelo patcher | `javap` do JAR: `readableBytes; getfield PlyrAttrbts; checkFrameSize(I[I)V` antes de `readInt; checkMagic`; 1 teste novo; checagem nova no verificador |
+| C7 | Ganho de TP aceito não deixava rastro no log | `gainCompat` só logava recusa/limite | linha `INGRESS ACCEPT delta=... balance=...` (só no caminho de ganho vindo do pacote, raro) | 1 teste novo |
+| C8 | Cobertura de repetição/valor excessivo/escrita fora de ordem | testes anteriores cobriam recusa e teto | 3 testes novos: replay por evento, escrita legada saturada como no-op, log do ganho aceito | `PASSED: 78` |
 
-| # | Pendência | Estado após esta rodada |
-|---|---|---|
-| P1 | Protocolo de stats 32→64 bits sem identificação de versão (B2) | **corrigido** — cabeçalho magic+versão, validação antes de ler campos, 8 testes, verificador |
-| P2 | `handleData` aceita valor de TP do cliente sem validação explícita (R2) | **corrigido** — `TpIngress` (recusa ≤ 0, teto por evento, log, contadores, 7 testes) |
-| P3 | `BigTpLog` não criava diretório ausente | **corrigido** — `mkdirs` + teste |
-| P4 | `TpAccess` com referências de jogador / crescimento | **já corrigido** (UUID + expiração); agora com testes de 5.000 ciclos e 2.000 expirações |
-| P5 | `BigTpLog` sem limite / rotação | **já corrigido**; testes de rotação, colapso, diretório e caminho inválido |
-| P6 | Persistência LONG x espelho INT | **comprovada offline**; teste novo prova que escrita no INT não sobrescreve o LONG |
-| P7 | NPCDBC `DBCData.TP` continua `int` | **risco documentado** (R6) — decisão de não alterar API do addon |
-| P8 | CustomNPCs `ScriptDBCPlayer.setTP/getTP` | **analisado**: leitura devolve espelho, escrita é inerte; sem corrupção (R1) |
-| P9 | AM2 `S1DPacketEntityEffect` | **NÃO VERIFICADO** — ver §5; a evidência anterior estava errada |
-| P10 | Nenhum teste de carga / sessão longa | **fora do escopo** por instrução; registrado como lacuna de evidência (B3) |
-| P11 | `-Xverify:all` com classpath do Forge | **executado** para o pacote de stats; limitado por nomes MCP para o resto |
-
-Não houve reimplementação de sistema que já funcionava: o patch set de 64 bits, o espelho e o HUD
-permanecem os mesmos, cobertos pelos mesmos testes.
+Nenhuma refatoração cosmética. Nenhum sistema que já funcionava foi reescrito: patch set de 64 bits,
+espelho, HUD e comando permanecem os mesmos.
 
 ---
 
@@ -64,80 +53,80 @@ permanecem os mesmos, cobertos pelos mesmos testes.
 | Autoridade em `jrmcTpL` (TAG_Long), espelho em `jrmcTpint` | `TpStore.read`/`write`/`migrate` | **confirmado** |
 | Precedência `jrmcTpL → jrmcTplong → jrmcTpint → jrmcTp → 0` | `TpStore.migrate` | **confirmado** |
 | Tipo NBT validado antes do uso | `Tag.type` + comparações | **confirmado** |
-| Espelho saturado em `Integer.MAX_VALUE` e incapaz de sobrescrever o LONG | `TpStore.mirror`, teste novo | **confirmado** |
+| Espelho saturado e incapaz de sobrescrever o LONG | `TpStore.mirror`, testes | **confirmado** |
 | Negativo normalizado para 0 | `clamp`/`write`/`migrate` | **confirmado** |
-| Pacote com cabeçalho de protocolo e validação antes dos campos | `javap` do JAR + 3 checagens do verificador | **confirmado** |
-| Nenhuma escrita de TP do JRMCore fora do patch set | varredura das 7 classes com `jrmcTpint` × `TP_METHODS` | **confirmado** |
-| Único valor de TP vindo do cliente é `handleData` | checagem estática "sem `parseInt` alimentando escrita de TP" + leitura de `handleTech`/`handleQuad` | **confirmado** (heuristicamente, ver §7) |
-| Nenhum JAR do projeto toca `S1DPacketEntityEffect` | `unzip -l`/varredura | **confirmado** (0 referências) |
+| Pacote com cabeçalho e validação de tamanho total antes dos campos | `javap` do JAR + 4 checagens do verificador | **confirmado** |
+| Nenhuma classe do JRMCore escreve TP fora do patch set | varredura das 7 classes com `jrmcTpint` × `TP_METHODS` | **confirmado** |
+| Valor da recompensa de TP nasce no **servidor** (`JRMCoreConfig.ssc` + contador + validação remota) | `javap` de `handleData` (offsets 587–993) | **confirmado** — corrige a premissa anterior |
+| Nenhum JAR do projeto toca `S1DPacketEntityEffect` | varredura das `.class` dos três JARs | **confirmado** (0 referências) |
+| Migração de playerdata real funciona | `PlayerdataMigration --apply` em cópia de 5 arquivos | **confirmado** (§6) |
 
 ---
 
-## 4. Correções desta rodada (detalhe em `TECHNICAL_CHANGES.md`)
+## 4. Protocolo BTP2 versão 2 — auditoria
 
-### 4.1 Protocolo versionado (P1/B2)
+| Item | Estado |
+|---|---|
+| Cabeçalho e identificação | `int magic 0x42545032` + `int version 2`, escritos antes do payload |
+| Validação da versão | `MIN_SUPPORTED = MAX_SUPPORTED = 2`; fora da faixa → `ProtocolException` nomeando os números |
+| Tamanho e estrutura | header 8 + corpo fixo 13 + `4 × PlyrAttrbts.length`; validado antes da primeira leitura |
+| Pacotes truncados/malformados | recusados com mensagem legível; sem atribuição parcial de campos |
+| Versões incompatíveis | cliente novo × servidor antigo: recusa com motivo; cliente antigo × servidor novo: **não detectado** (R15) |
+| Sincronização | um `BigTPLog` por processo com versão registrada na inicialização do `TpAccess` |
 
-Payload do pacote de estatísticas passa a começar com `int magic = 0x42545032` e
-`int version = 2`. `fromBytes` valida tamanho mínimo, magic e versão **antes** de ler qualquer campo;
-divergência lança `ProtocolException` com motivo legível e grava `PROTO ...` no log, sem atribuir
-`curTPLong`/`curTP`/`curExp`/`align`.
+Não foi introduzida compatibilidade retroativa: não existe layout anterior com cabeçalho, e os
+`MIN/MAX` iguais em 2 tornam isso explícito.
 
-Evidência: bytecode gerado (`javap`), 3 checagens do verificador, 8 testes, `-Xverify:all` nas duas
-classes do pacote com o classpath do Forge.
-
-Limite honesto: o **servidor não identifica cliente antigo** (o pacote é só servidor→cliente). O
-playerdata do servidor não é afetado; a HUD de um cliente antigo fica errada. Regra: distribuir os
-três JARs juntos, protocolo 2 nos dois lados (R15).
-
-### 4.2 Validação do TP vindo do cliente (P2/R2)
-
-`TpIngress`: valor ≤ 0 recusado; acima de 2.000.000.000 (teto original por evento) limitado; tudo
-registrado no log e em contadores. Comportamento funcional idêntico ao anterior (o `TpStore` já
-ignorava ≤ 0 e já limitava por evento), agora explícito, centralizado e testado.
-
-Continua limitado pela arquitetura: a **recompensa nasce no cliente**; um cliente modificado pode
-repetir um pacote válido. Fechar isso exige reescrever o caminho de recompensa do JRMCore.
+**Versões que devem ser usadas em conjunto:** os exatos três JARs de `INSTALLATION_AND_ROLLBACK.md`
+§1 (protocolo 2 nos dois lados). Qualquer outro JRMCore no par é incompatível.
 
 ---
 
-## 5. Ars Magica 2 — correção de uma conclusão anterior
-
-A rodada anterior declarou B4 "RESOLVIDO" citando a linha
-`Core: Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect` como
-"confirmada no log do servidor". **Essa linha não existe em nenhum log de servidor desta máquina.**
+## 5. Ars Magica 2 — correção da análise
 
 | Evidência | Resultado |
 |---|---|
-| `am2.preloader.BytecodeTransformers.alterS1DPacketEntityEffect` reescreve `readByte→readInt` e `writeByte→writeInt` em `S1DPacketEntityEffect` | **confirmado no bytecode** |
-| Transformador pulado se algum arquivo de `mods/` contiver `dragonapi` no nome | **confirmado**; nenhum JAR do modpack tem |
-| Logs de **cliente** com a transformação aplicada | **3 de 3** |
-| Logs de **servidor** com a transformação aplicada | **0 de 4** (com AM2 instalado, só `World` foi alterado) |
+| `am2.preloader.BytecodeTransformers` reescreve `readByte→readInt` e `writeByte→writeInt` em `S1DPacketEntityEffect` | **confirmado no bytecode** |
+| Registro da transformação | `MysteriumPatchesFixLoaderMagicka.getASMTransformerClass()` → `FirstClassTransformer` + `BytecodeTransformers` |
+| Coremod declarado pelo JAR AM2 do projeto | `net.tclproject.mysteriumlib.asm.fixes.MysteriumPatchesF` — **não** é o `am2.preloader.AM2PreloaderContainer` do AM2 original |
+| Guardas (`foundDragonAPI`, `checkIsDragonApiFilePresent`) | **independentes do lado**; dependem de nomes em `mods/` e do diretório de trabalho; nenhum arquivo deste projeto casa com "dragonapi" |
+| Logs de cliente | transformação aplicada em **3/3** |
+| Logs de servidor | **0/4** — compatível com "classe nunca carregada", não prova ausência de transformação |
 
-Conclusão: o mecanismo está comprovado, a aplicação no **servidor** não. O crash de 2026-12-03
-(cliente lendo 4 bytes onde o servidor gravou 1) é exatamente a assinatura dessa assimetria, e não há
-evidência de que ela tenha sido eliminada. **B4 = NÃO VERIFICADO**, com a checagem de uma linha no log
-do servidor como critério de fechamento (`COMPATIBILITY_MATRIX.md` §4.3).
+Conclusão: **B4 = NÃO VERIFICADO**. A explicação que resta para o crash assimétrico é **artefato AM2
+diferente em cada lado**. Fechamento com três checagens de uma linha em `COMPATIBILITY_MATRIX.md`
+§4.5. O patch set do BigTP não participa: 0 referências a `S1DPacketEntityEffect` nos três JARs.
 
 ---
 
 ## 6. Testes executados
 
-`bash tools/build.sh` → **EXIT=0**
+`bash tools/build.sh` → **EXIT=0** (duas execuções, hashes idênticos)
 
 ```text
-PASSED: 74      FAILED: 0        (unitários, com -Xverify:all)
+PASSED: 78      FAILED: 0        (unitários, com -Xverify:all)
 PASS log: -Dbigtp.log=0 disables the diagnostic file   (JVM separada)
-=== 41 passed, 0 failed ===      (verificador JRMCore, 362 classes)
-=== 10 passed, 0 failed ===      (verificador NPCDBC, 521 classes)
-=== 10 passed, 0 failed ===      (verificador DBC, 838 classes)
-VERIFIED JinRyuu.JRMCore.p.JRMCorePStats2{, $Handler}   (-Xverify:all, classpath Forge)
+=== 42 passed, 0 failed ===      (verificador JRMCore)
+=== 10 passed, 0 failed ===      (verificador NPCDBC)
+=== 10 passed, 0 failed ===      (verificador DBC)
 ```
 
-22 casos novos: protocolo (8), ingress (7), persistência/espelho (3), memória (2), log (2).
+4 casos novos: frame truncado após o cabeçalho (1), replay por evento (1), escrita legada saturada
+(1), log do ganho aceito (1).
+
+**Migração em cópia** (`PlayerdataMigration --apply`, 5 arquivos reais):
+
+```text
+resumo: arquivos=5 migrados=1 valor_alterado=1 ignorados=0 falhas=0
+185c2048-…: jrmcTpint 2147483647 / jrmcTplong 899998438457555 -> jrmcTpL 899998438457555
+5ed16a47-…: 522000000 -> 522000000 (preservado)
+```
+
+SHA-256 dos arquivos de origem comparados antes e depois: **idênticos** (origem não tocada).
 
 Não executados (detalhe em `TEST_RESULTS.md` §6): multiplayer, sessão longa, in-game com este build,
-aplicação de efeito com AM2 e cliente, migração de playerdata real, HUD visual, cliente antigo
-montado, instalação limpa.
+aplicação de efeito com AM2, migração do mundo **ativo**, HUD visual, cliente antigo montado,
+instalação limpa.
 
 ---
 
@@ -146,22 +135,24 @@ montado, instalação limpa.
 | # | Risco | Gravidade | Estado |
 |---|---|---|---|
 | B3 | Sem teste de carga/sessão longa (fora do escopo) | lacuna de evidência | documentado |
-| B4 | AM2 `S1DPacketEntityEffect` sem comprovação no servidor | **ALTO** | **não verificado** |
-| R1 | Addons que gravam `jrmcTpint` absoluto — CustomNPCs `setTP` inerte | MÉDIO | analisado |
-| R2 | Recompensa originada no cliente pode ser repetida | ALTO | mitigado (validação por evento) |
+| B4 | AM2 sem prova de simetria entre os dois lados | **ALTO** | **não verificado** |
+| R1 | CustomNPCs `setTP` inerte | MÉDIO | analisado |
+| R2 | Repetição de solicitação de compra | MÉDIO | reformulado; contador do servidor + validação remota + log `INGRESS ACCEPT` |
 | R6 | `NPCDBC.DBCData.TP` é `int` | MÉDIO | documentado |
 | R15 | Servidor não identifica cliente antigo | MÉDIO | documentado |
-| R5/R8/R9/R10/R11/R13/R14 | HUD visual, migração real, técnicas/quad/accept, atributos, log desligado em jogo, `-Xverify` parcial, outro ambiente | MÉDIO/BAIXO | não testado |
+| R18 | AM2 é o único mod que reescreve classe de rede vanilla | MÉDIO | documentado; registrar SHA do AM2 |
+| R5/R8–R11/R13/R14 | HUD visual, migração do mundo ativo, técnicas/quad/accept, atributos, log desligado em jogo, `-Xverify` parcial, outro ambiente | MÉDIO/BAIXO | não testado |
 
 ---
 
 ## 8. Recomendação antes de liberar para jogadores
 
-1. Instalar os três JARs de `dist/` **em cópia** de servidor e um cliente; entrar com um personagem de
-   teste; conferir saldo, gastar TP, reconectar, reiniciar o servidor. Isto fecha o P1 em jogo.
-2. `grep "Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect"
-   logs/latest.log` no servidor com AM2 — fecha ou confirma B4.
-3. Migrar uma **cópia** de `playerdata` com `bigtp.migrate.PlayerdataMigration` e conferir 3 saldos.
+1. Seguir `HOMOLOGATION_SINGLE_PLAYER.md` (um jogador, servidor descartável) com os JARs desta
+   rodada. Fecha P1/C6 em jogo.
+2. Comparar o SHA-256 do JAR AM2 nos dois lados e repetir a checagem de log de
+   `COMPATIBILITY_MATRIX.md` §4.5. Fecha ou confirma B4.
+3. Migrar uma **cópia** de `world/playerdata` do mundo ativo com `bigtp.migrate.PlayerdataMigration`
+   e conferir 3 saldos antes de subir o mundo real.
 4. Só então promover `APROVADO COM RESSALVAS` → `APROVADO` para homologação.
 
 Nada neste documento foi inferido de relatório anterior: cada linha tem o artefato indicado no

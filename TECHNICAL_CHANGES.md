@@ -18,6 +18,9 @@ somente leitura (o build valida o SHA-256 dos três JARs de entrada antes de qua
 | C3 | Log de diagnóstico cria o diretório ausente | correção (R4) | `src/main/java/bigtp/core/BigTpLog.java` |
 | C4 | 22 testes novos (protocolo, ingress, persistência, memória, log) | teste | `tests/java/bigtp/tests/*` |
 | C5 | `-Xverify:all` na suíte + verificador cobre o cabeçalho | teste | `tools/build.sh`, `TpVerifier.java` |
+| C6 | Validação do tamanho **total** do frame antes da primeira leitura (rodada 3) | correção (B5) | `src/main/java/bigtp/core/Protocol.java`, `TpPatcher.java`, `TpVerifier.java` |
+| C7 | Trilha de auditoria para o ganho de TP aceito (rodada 3) | correção (R2) | `src/main/java/bigtp/core/TpAccess.java` |
+| C8 | 4 testes novos (frame truncado, replay, escrita legada, log do ganho) | teste | `tests/java/bigtp/tests/*` |
 
 Nenhuma refatoração cosmética. Nenhum sistema que já funcionava foi reescrito: o patch set existente
 (64 bits no NBT, espelho int, `TpAccess`, HUD) permanece intacto e continua coberto pelos mesmos
@@ -185,3 +188,88 @@ servidor, mas sem diagnóstico algum). Falha de criação continua sendo engolid
 | `BIGTP_REBUILD/knowledge/10-protocolo-e-validacao.md` | criado |
 
 Nada em `originals/`, `mods/` ou nos saves foi alterado.
+
+---
+
+## 7. Rodada 3 — homologação (2026-12-04)
+
+### 7.1 C6 — Frame truncado depois do cabeçalho
+
+**Problema.** `fromBytes` validava `readableBytes() >= 8` e o magic/versão. Um frame com 8 bytes
+válidos e o resto cortado passava em todas as checagens e morria em `readLong` com
+`IndexOutOfBoundsException` do Netty — sem dizer qual lado estava errado, e potencialmente com
+campos já parcialmente atribuídos em outros layouts.
+
+**Causa raiz.** O tamanho do corpo não é fixo no código: `8 (header) + 13 (long+int+byte) + 4 ×
+PlyrAttrbts.length`. A checagem emitida só conhecia o cabeçalho.
+
+**Correção.** `Protocol.checkFrameSize(int readableBytes, int[] attrs)` (e a sobrecarga com `int`)
+calcula o tamanho esperado e recusa antes de qualquer leitura, nomeando os dois tamanhos e o número
+de atributos. O patcher emite
+
+```text
+ALOAD 1 ; ByteBuf.readableBytes()I
+ALOAD 0 ; GETFIELD JRMCorePStats2.PlyrAttrbts [I
+INVOKESTATIC bigtp/core/Protocol.checkFrameSize (I[I)V
+```
+
+A sobrecarga que recebe o array trata `null` como zero atributos, então a nova checagem não pode
+trocar um `IndexOutOfBoundsException` por um `NullPointerException`.
+
+**Evidência.** `javap` do JAR de `dist/`: a chamada aparece **antes** de `readInt`/`checkMagic`, e a
+checagem `PStats2.fromBytes validates the full frame size (header + body)` do verificador passa.
+Teste `protocol: a frame ending inside the payload is refused` (tamanho exato aceito, um byte abaixo
+recusado, header-only recusado, array nulo aceito).
+
+### 7.2 C7 — Ganho aceito sem rastro
+
+**Problema.** `gainCompat` registrava `INGRESS NOT_POSITIVE`/`CAPPED`, mas um ganho aceito não
+deixava linha nenhuma. Uma repetição de solicitação legítima (mesmo delta, mesma conta) não podia ser
+vista no log.
+
+**Correção.** Uma linha `INGRESS ACCEPT delta=<aplicado> balance=<novo>` por ganho aceito. O caminho
+é raro (uma compra/recompensa por evento), então o volume é irrelevante; recusas continuam no mesmo
+formato de antes.
+
+**Limite.** Isso é **observabilidade**, não bloqueio: um cliente modificado ainda pode repetir uma
+solicitação válida, e a defesa real é o contador de usos do servidor + a validação remota do
+`handleData` (ver §7.3).
+
+### 7.3 Correção de premissa sobre a origem do valor de TP (fase 2)
+
+A rodada 2 registrou que "a recompensa nasce no cliente". O bytecode original de
+`JRMCorePacHanS.handleData` mostra o contrário:
+
+```text
+587  getstatic JRMCoreConfig.ssc        // tabela de recompensas do servidor
+610  ssc.split(";")
+786  parseInt(local16[id])             // contador de usos, do servidor
+796  local10 - local17 ; iflt aborta    // saldo de compras, do servidor
+881  getUrlContents(ssurl …)            // validação remota
+948  getInteger("jrmcTpint")             // saldo atual
+957  parseInt(local15[id].substring(2)) // VALOR, do servidor
+993  setInteger("jrmcTpint", 22)         // hoje: gainCompat
+```
+
+O cliente envia só o código de compra e o tipo. Portanto `TpIngress` valida um valor que **já** é
+server-side; ele continua útil como defesa em profundidade (config errada, valor absurdo, delta
+negativo), mas não é a barreira principal. O que segue aberto é a **repetição da solicitação**, e ela
+é barrada pelo contador do servidor e pela resposta "has used up" — não por cooldown do BigTP.
+
+### 7.4 C8 — Testes novos
+
+4 casos: frame truncado após o cabeçalho, replay por evento, escrita legada saturada como no-op, log
+do ganho aceito. Total 78.
+
+### 7.5 Arquivos alterados nesta rodada
+
+| Arquivo | Ação |
+|---|---|
+| `BIGTP_REBUILD/src/main/java/bigtp/core/Protocol.java` | `FIXED_BODY_BYTES`, `frameBytes`, `checkFrameSize` |
+| `BIGTP_REBUILD/src/main/java/bigtp/core/TpAccess.java` | linha `INGRESS ACCEPT` |
+| `BIGTP_REBUILD/src/patcher/java/bigtp/patcher/TpPatcher.java` | emite `checkFrameSize` |
+| `BIGTP_REBUILD/src/patcher/java/bigtp/patcher/TpVerifier.java` | checagem do tamanho total |
+| `BIGTP_REBUILD/tests/java/bigtp/tests/{ProtocolTests,TpIngressTests,TestRunner}.java` | 4 casos |
+| `HOMOLOGATION_SINGLE_PLAYER.md` | criado (roteiro de 1 jogador, nada executado em jogo) |
+
+Nada em `originals/`, `mods/`, `dist/` além do rebuild, ou nos saves foi alterado.
