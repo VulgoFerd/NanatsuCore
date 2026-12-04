@@ -21,7 +21,8 @@ for dir in $(find . -maxdepth 4 -type d -name mods \
       -not -path "*/.git/*" -not -path "*mods_backup*" -not -path "*_backup*" \
       -not -path "*/node_modules/*" 2>/dev/null | sort); do
   dirs=$((dirs + 1))
-  jars=$(find "$dir" -maxdepth 1 -type f -iname "*.jar" 2>/dev/null | sort)
+  # O FML 1.7.10 varre a pasta mods/ recursivamente, então subpastas também entram na checagem.
+  jars=$(find "$dir" -type f -iname "*.jar" 2>/dev/null | sort)
   if [ -z "$jars" ]; then
     echo "[ok]   $dir: sem JARs"
     continue
@@ -30,12 +31,12 @@ for dir in $(find . -maxdepth 4 -type d -name mods \
   problems=""
 
   # 1) nome duplicado (ignora maiúsculas/minúsculas)
-  dupnames=$(find "$dir" -maxdepth 1 -type f -iname "*.jar" -printf "%f\n" 2>/dev/null \
+  dupnames=$(find "$dir" -type f -iname "*.jar" -printf "%f\n" 2>/dev/null \
              | tr '[:upper:]' '[:lower:]' | sort | uniq -d)
   if [ -n "$dupnames" ]; then
     while IFS= read -r n; do
       [ -z "$n" ] && continue
-      problems="${problems}  nome repetido: $(find "$dir" -maxdepth 1 -type f -iname "$n" -printf "%f " 2>/dev/null)\n"
+      problems="${problems}  nome repetido: $(find "$dir" -type f -iname "$n" -printf "%p " 2>/dev/null)\n"
     done <<< "$dupnames"
   fi
 
