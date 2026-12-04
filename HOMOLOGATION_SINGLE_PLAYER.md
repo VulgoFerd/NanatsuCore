@@ -41,15 +41,15 @@ trabalhe sobre a cópia.
 |---|---|---|---|
 | 2.1 | entrar com o personagem de teste | login sem `ProtocolException` no cliente e sem `PROTO …` no servidor | **PASS** — `missing mods []`, 42 mods, conexão modded estabelecida |
 | 2.2 | conferir o saldo na HUD e em `/jrmctp` | mesmo valor nos dois | **NÃO VERIFICADO** — HUD não lida; saldo 0 coerente entre log e `.dat` |
-| 2.3 | conferir `SYNCPERIODIC` no `bigtp-debug.log` | linhas com `tp=<saldo>` nos primeiros ~100 ticks e depois a cada 40 | **DIVERGE** — só `n=0,1,2` por sessão; depois `setCompat(jrmcTpint)` a cada ~1 s |
+| 2.3 | conferir `SYNCPERIODIC` no `bigtp-debug.log` | `SYNCPERIODIC n=0..2 tp=<saldo>` (o log só cobre as 3 primeiras chamadas, por desenho) e `setCompat(jrmcTpint)` a cada ~1 s | **PASS** — o esperado anterior estava errado; ver `TEST_RESULTS.md` §9.2 |
 
 ## 3. Ganho e gasto
 
 | # | Ação | Evidência esperada | Estado |
 |---|---|---|---|
 | 3.1 | ganhar TP por um caminho legítimo (regen/level-up/quest) | saldo sobe; `INGRESS ACCEPT` **não** aparece (só o caminho de pacote loga) | NÃO EXECUTADO |
-| 3.2 | `/jrmctp take 1000` | mensagem reporta o valor real; saldo cai 1000 | NÃO EXECUTADO |
-| 3.3 | `/jrmctp add 1000` | mensagem reporta o valor real; saldo sobe 1000 | NÃO EXECUTADO |
+| 3.2 | `/jrmctp -1000` (não existe `take`; valor negativo subtrai) | mensagem reporta o valor real; saldo cai 1000 | **PASS** — `TP take away 1000 success`, saldo 1000→0 |
+| 3.3 | `/jrmctp 1000` (não existe `add`) | mensagem reporta o valor real; saldo sobe 1000 | **PASS** — `TP adding 1000 success`, `.dat` com `jrmcTpL=5000` após `+5000` |
 | 3.4 | comprar TP pelo fluxo de compra (tipo 80), se `ssurl/ssc` estiverem configurados | `INGRESS ACCEPT delta=<valor do config> balance=<novo>`; repetir o mesmo código **não** credita de novo | NÃO EXECUTADO |
 | 3.5 | gastar em técnica / `handleTech` / `handleQuad` | `SPENDSYNC` com o saldo novo e HUD coerente | NÃO EXECUTADO |
 
@@ -57,10 +57,10 @@ trabalhe sobre a cópia.
 
 | # | Ação | Evidência esperada | Estado |
 |---|---|---|---|
-| 4.1 | `/jrmctp add 3000000000` (três bilhões) | mensagem e `/jrmctp` mostram o valor real, não negativo | NÃO EXECUTADO |
-| 4.2 | conferir a HUD e a tela de status | valor de 64 bits exibido (HUD satura em 2.147.483.647 por desenho, `curTPLong` é lido nas telas que suportam) | NÃO EXECUTADO |
-| 4.3 | gastar 1 ponto de atributo nesse estado | `ATTR spend mode=… cost=… before=… after=…` com a conta correta | NÃO EXECUTADO |
-| 4.4 | reconectar | saldo de 64 bits preservado | NÃO EXECUTADO |
+| 4.1 | passar de `Integer.MAX_VALUE` — o comando limita o argumento a `getMaxTP()`, então são dois `+2147483647` | mensagem e saldo reais, não negativos | **PASS** — `jrmcTpL=4294970330`, sem sinal trocado |
+| 4.2 | conferir a HUD e a tela de status | valor de 64 bits exibido (HUD satura em 2.147.483.647 por desenho, `curTPLong` é lido nas telas que suportam) | **FALHOU** — `StatSheetGui` crasha com TP ≥ 1e7 (`JRMCoreH.round` → `BigDecimal`). Bug pré-existente, ver `TEST_RESULTS.md` §9.7.2 |
+| 4.3 | gastar 1 ponto de atributo nesse estado | `ATTR spend mode=… cost=… before=… after=…` com a conta correta | NÃO EXECUTADO — depende da tela que crasha em 4.2 |
+| 4.4 | reconectar | saldo de 64 bits preservado | **PASS** — reconectou com 4.294.970.330 |
 
 ## 5. Salvamento, reconexão e reinicialização
 

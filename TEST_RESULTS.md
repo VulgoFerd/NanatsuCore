@@ -240,8 +240,15 @@ no original), porta **25566** (a 25565 estava ocupada por outro processo do sist
 | 2.1 | entrar com o personagem de teste | **PASS** | `Client protocol version 2`, `Client attempting to join with 42 mods`, `Attempting connection with missing mods []`, `Server side modded connection established`, `TestPlayer joined the game` |
 | 2.2 | saldo na HUD e em `/jrmctp` | **NÃO VERIFICADO** | HUD não lida (sem entrada sintética); o saldo do servidor era 0 em §2.3 e no `.dat` (§5.4) — consistente, mas a tela não foi vista |
 | 2.3 | `SYNCPERIODIC` no `bigtp-debug.log` | **DIVERGE DO ROTEIRO** | só `n=0,1,2` por sessão (0,25–0,43 s entre eles) e mais nada até o fim da sessão; no lugar, `setCompat(jrmcTpint)` a cada ~1 s. Ver §9.2 |
-| 3.1–3.5 | ganho, `/jrmctp take|add`, compra tipo 80, gasto em técnica | **NÃO EXECUTADO** | comandos exigem jogador; o console não recebeu entrada (stdin consumido por `| tee`) e não é permitido injetar teclado no cliente. Ver §9.3 |
-| 4.1–4.4 | valores acima de `Integer.MAX_VALUE` em jogo | **NÃO EXECUTADO** | mesma razão de 3.x; o caminho de 64 bits está coberto offline (§2) |
+| 3.2 | `/jrmctp -1000` (gasto) | **PASS** | `TP take away 1000 success TestPlayer`; saldo 1000 → 0 no `.dat` |
+| 3.3 | `/jrmctp 1000` (ganho) | **PASS** | `TP adding 1000 success for TestPlayer`; `jrmcTpL = 5000` após novo `+5000` |
+| 3.1 | ganho por caminho legítimo (regen/level-up/quest) | **NÃO EXECUTADO** | exigiria jogar; o caminho de pacote ficou coberto offline |
+| 3.4 | compra tipo 80 | **NÃO EXECUTADO** | exige `ssurl/ssc` configurados e o fluxo de compra |
+| 3.5 | gasto em técnica / `handleTech` / `handleQuad` | **NÃO EXECUTADO** | exige GUI do jogo |
+| 4.1 | passar de `Integer.MAX_VALUE` | **PASS** (com ressalva de sintaxe) | o comando limita **o valor do argumento** a `getMaxTP()`; dois `+2147483647` deram `jrmcTpL = 4294970330`, sem sinal negativo |
+| 4.2 | HUD e tela de status com valor de 64 bits | **FALHOU** | cliente crashou com `StatSheetGui.func_73876_c` → `JRMCoreH.round` → `NumberFormatException`; ver §9.7.2 |
+| 4.3 | gastar 1 ponto de atributo nesse estado | **NÃO EXECUTADO** | depende da GUI que crasha em 4.2 |
+| 4.4 | reconectar com saldo de 64 bits | **PASS** | `save-all` gravou `jrmcTpL = 4294970330`; valor sobreviveu ao logout e ao reinício |
 | 5.1 | logout grava playerdata | **PASS** | ao parar o servidor, `world/playerdata/bb77495a-….dat` (1.345 B, 02:57) com `jrmcTpL = 0` |
 | 5.2 | reconectar | **PASS** | novo login em 03:01:28, sem `Disconnect` nem erro de protocolo |
 | 5.3 | parar e subir o servidor | **PASS** | segundo boot `Done (7,107s)`; saldo lido no log (`tp=0`) igual ao de antes |
@@ -253,9 +260,28 @@ no original), porta **25566** (a 25565 estava ocupada por outro processo do sist
 | 7.4 | `-Dbigtp.log=0` em jogo | **NÃO EXECUTADO** | coberto só pelo teste em JVM separada (§2.1) |
 | 7.5 | cliente novo × servidor antigo | **NÃO EXECUTADO** | exigiria montar servidor stock; comportamento descrito só pelo formato do fio |
 
-### 9.2 Desvio encontrado no item 2.3 (não corrigido)
+### 9.2 Item 2.3 — `SYNCPERIODIC` para em n=2: **intencional**, o roteiro é que estava errado
 
-O roteiro espera `SYNCPERIODIC` nos primeiros ~100 ticks e depois a cada 40. O observado foi:
+O código (`TpAccess.syncClientPeriodic`) só escreve a linha nas três primeiras chamadas:
+
+```java
+int n = state.syncCalls++;
+if (n < 3) {
+    debug("SYNCPERIODIC n=" + n + " tp=" + readP(player));
+}
+if (n < 100 || n % 40 == 0) {
+    syncClient(player);   // <- o push continua acontecendo
+}
+```
+
+O `register` de debug é um **guarda de volume de log**: sem ele, cada jogador geraria até 100 linhas
+idênticas por login. O envio em si continua nas 100 primeiras chamadas e depois a cada 40 — é isso
+que aparece no log como `setCompat(jrmcTpint)` a cada ~1 s (o push vira escrita do espelho). O
+`syncCalls` reinicia em cada login (o estado por UUID é descartado no logout), e foi o que se viu:
+`n=0,1,2` de novo em 03:01:29.
+
+**Conclusão:** não é bug; o critério do roteiro ("linhas com `tp=` nos primeiros ~100 ticks e depois
+a cada 40") descrevia um log que o código nunca prometeu. O roteiro foi corrigido. O observado foi:
 
 ```text
 02:56:04.017 SYNCPERIODIC n=0 tp=0
@@ -269,7 +295,10 @@ vez por segundo, durante toda a sessão. Não há erro, exceção ou recusa: o s
 permaneceu 0 e o `.dat` saiu com `jrmcTpL = 0`. Fica registrado como **divergência entre roteiro e
 comportamento observado**, sem alteração de código nesta rodada.
 
-### 9.3 Por que 3.x e 4.x não rodaram
+### 9.3 Por que 3.x e 4.x não rodaram na primeira passada
+
+> **Atualização (mesma data):** com RCON os comandos rodam sim — o §9.7 traz os resultados de
+> 3.2, 3.3, 4.1, 4.2 e 4.4. O texto abaixo fica como registro da primeira tentativa.
 
 Os comandos `/jrmctp` são de jogador. As três formas de executá-los sem tocar no mouse/teclado do
 usuário não estavam disponíveis:
@@ -303,7 +332,59 @@ impede o AccessTransformer do Ars Magica 2 de ser aplicado. As transformações 
 (`S1DPacketEntityEffect`, `PotionEffect`, `World`) continuam ativas. É um problema de empacotamento
 do AM2 presente também nas rodadas anteriores; **não** foi alterado.
 
-### 9.6 O que continua faltando para promover o veredito
+### 9.7 Comandos `/jrmctp` por RCON — 3.2, 3.3, 4.1, 4.2 e 4.4 fechados
+
+O comando **não é só de jogador**: `JinRyuu.JRMCore.ComJrmctp` tem a forma
+`/jrmctp <amount> [playerName] [(nbtdata)]`, com nível de permissão 2, e resolve o alvo por nome
+(`CommandBase.func_82359_c`). Só quando o nome é omitido ele exige um jogador como emissor. Por isso
+o RCON (nível 4) consegue aplicá-lo a um jogador online.
+
+Habilitado na cópia de homologação: `enable-rcon=true`, `rcon.port=25575`, `rcon.password` local, e
+um cliente mínimo em `tools/rcon.py` (`list`, `save-all`, `jrmctp …`).
+
+| Teste | Comando | Resposta | Efeito verificado |
+|---|---|---|---|
+| 3.3 ganho | `jrmctp 1000 TestPlayer` | `TP adding 1000 success for TestPlayer` | `+5000` depois → `jrmcTpL = 5000` no `.dat` |
+| 3.2 gasto | `jrmctp -1000 TestPlayer` | `TP take away 1000 success TestPlayer` | saldo 1000 → 0 |
+| 4.1 acima de 2^31 | `jrmctp 2147483647 TestPlayer` ×2 | `TP adding 2147483647 success` | `jrmcTpL = 4294970330`, `jrmcTpint = 2147483647` (espelho saturado), **sem valor negativo** |
+| 4.4 persistência | `save-all`, logout e reconexão | — | valor de 64 bits intacto; reconectou com 4.294.970.330 sem erro |
+
+Duas ressalvas medidas:
+
+- o comando **limita o argumento** a `±JRMCoreH.getMaxTP()` (int) antes de somar; "três bilhões de
+  uma vez" não passa. Para cruzar 2^31 foram necessários dois `+2147483647`;
+- o espelho `jrmcTpint` satura em `Integer.MAX_VALUE`, então o `PlayerdataMigration` imprime
+  `divergencia: true` (a checagem é apenas `antes != depois`) — é saturação esperada, não corrupção.
+
+#### 9.7.1 Diagnóstico: `before=0` no `setCompat` não significa saldo zero
+
+Depois de `jrmctp 5000`, o log repete `setCompat(jrmcTpint) newValue=5000 before=0 after=5000`.
+O `before=0` vem do composto entregue àquele sítio de chamada (cópia do HUD), não do saldo
+autoritativo: `save-all` gravou `jrmcTpL = 5000` e `jrmcTpint = 5000`. Ou seja, o ganho persiste; a
+linha de log é enganosa para quem lê isolada.
+
+#### 9.7.2 4.2 FALHOU — crash do cliente na tela de status (bug pré-existente)
+
+Com `jrmcTpL = 4.294.970.330` e a tela de status do DBC aberta, o **cliente** crashou:
+
+```text
+Description: Ticking screen
+java.lang.NumberFormatException
+  at java.math.BigDecimal.<init>
+  at JinRyuu.JRMCore.JRMCoreH.round(JRMCoreH.java:6588)
+  at kamkeel.npcdbc.client.gui.dbc.StatSheetGui.func_73876_c(StatSheetGui.java:441)
+```
+
+`round(double,int,int)` faz `new BigDecimal(Double.toString(d))`. O `Double.toString` do Java muda
+para notação científica a partir de **1e7** (`4.29497033E9`), e `BigDecimal(String)` não aceita `E`.
+Portanto o limite do crash é ~10 milhões de TP, não 2^31 — qualquer saldo grande já quebrava a tela
+antes desta rodada. **Não é regressão do BigTP** e não foi corrigido aqui: fica registrado como
+risco de UI (o número é exibido em telas que não suportam 64 bits).
+
+Confirmação de que não é o login: reconectar com 4.294.970.330 entrou normalmente, sem crash; o
+crash só ocorre com a tela de status aberta.
+
+### 9.8 O que continua faltando para promover o veredito
 
 Faltam 3.2–3.4, 4.1–4.4 e a leitura visual da HUD (2.2). O resto do critério do §8 do roteiro está
 verde **no nível de logs**.
