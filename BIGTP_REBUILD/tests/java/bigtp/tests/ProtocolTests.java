@@ -48,6 +48,38 @@ final class ProtocolTests {
         });
     }
 
+    /** A frame that passes the header check but ends before a field must be refused, not read. */
+    static void refusesAFrameThatEndsInsideThePayload() {
+        int attributes = 6;
+        int complete = Protocol.frameBytes(attributes);
+        Assert.equal("layout is 8 + 13 + 4*attrs", 8 + 13 + 4 * attributes, complete);
+        // Exactly the expected size is accepted.
+        Protocol.checkFrameSize(complete, attributes);
+        Protocol.checkFrameSize(complete, new int[attributes]);
+        // One byte short is refused before readLong/readInt/readByte are reached.
+        Assert.throwsProtocol("a frame one byte short is refused", new Runnable() {
+            @Override
+            public void run() {
+                Protocol.checkFrameSize(complete - 1, 6);
+            }
+        });
+        Assert.throwsProtocol("a header-only frame is refused", new Runnable() {
+            @Override
+            public void run() {
+                Protocol.checkFrameSize(Protocol.HEADER_BYTES, 6);
+            }
+        });
+        // A missing attribute array cannot turn into an NPE: it is read as zero attributes.
+        Protocol.checkFrameSize(8 + 13, (int[]) null);
+        Assert.throwsProtocol("a negative count is treated as zero and can still truncate",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        Protocol.checkFrameSize(8 + 12, -1);
+                    }
+                });
+    }
+
     static void refusesStockPacket() {
         // The stock JRMCore packet starts with curTP (an int) and has no magic at all.
         Assert.equal("stock packet", Protocol.Status.MISSING_HEADER,

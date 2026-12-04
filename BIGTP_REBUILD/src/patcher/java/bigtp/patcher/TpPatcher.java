@@ -399,8 +399,13 @@ public final class TpPatcher implements Opcodes {
                     check.add(new VarInsnNode(ALOAD, 1));
                     check.add(new MethodInsnNode(INVOKEVIRTUAL, "io/netty/buffer/ByteBuf",
                             "readableBytes", "()I", false));
-                    check.add(new MethodInsnNode(INVOKESTATIC, PROTOCOL, "checkMinimumSize",
-                            "(I)V", false));
+                    // The attribute array is allocated by the no-arg constructor, so its length is
+                    // the exact size the frame must have. Passing the array (not the count) keeps
+                    // a null array from turning into an NPE inside the patched packet.
+                    check.add(new VarInsnNode(ALOAD, 0));
+                    check.add(new FieldInsnNode(GETFIELD, cn.name, "PlyrAttrbts", "[I"));
+                    check.add(new MethodInsnNode(INVOKESTATIC, PROTOCOL, "checkFrameSize",
+                            "(I[I)V", false));
                     check.add(new VarInsnNode(ALOAD, 1));
                     check.add(new MethodInsnNode(INVOKEVIRTUAL, "io/netty/buffer/ByteBuf", "readInt",
                             "()I", false));

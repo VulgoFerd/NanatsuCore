@@ -143,6 +143,8 @@ public final class TpVerifier implements Opcodes {
                 hasIntConstantBefore(toBytes, Protocol.CURRENT_VERSION, "writeLong"), "version");
         check("PStats2.fromBytes validates the header before reading the payload",
                 validatesBeforeReadLong(fromBytes), "size+magic+version");
+        check("PStats2.fromBytes validates the full frame size (header + body)",
+                calls(stats, "fromBytes", TpPatcher.PROTOCOL, "checkFrameSize"), "checkFrameSize");
 
         ClassNode handler = node(entries, "JinRyuu/JRMCore/p/JRMCorePStats2$Handler");
         check("PStats2$Handler reads curTPLong", referencesField(handler, "curTPLong", "J"), "curTPLong");
@@ -301,7 +303,7 @@ public final class TpVerifier implements Opcodes {
             if (!TpPatcher.PROTOCOL.equals(m.owner)) {
                 continue;
             }
-            if ("checkMinimumSize".equals(m.name)) {
+            if ("checkMinimumSize".equals(m.name) || "checkFrameSize".equals(m.name)) {
                 size = true;
             } else if ("checkMagic".equals(m.name)) {
                 magic = true;

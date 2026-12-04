@@ -50,6 +50,12 @@ public final class Protocol {
     /** Bytes of header written before the payload: {@code int magic + int version}. */
     public static final int HEADER_BYTES = 8;
 
+    /**
+     * Fixed bytes after the header, before the attribute array: {@code long TP} (8) +
+     * {@code int exp} (4) + {@code byte align} (1).
+     */
+    public static final int FIXED_BODY_BYTES = 13;
+
     /** Classification of a received header, also used by the offline tests. */
     public enum Status {
         /** Magic and version are both understood. */
@@ -96,6 +102,46 @@ public final class Protocol {
                     + " least " + HEADER_BYTES + " (int magic + int version). The sender is not"
                     + " running the same JRMCore build.");
         }
+    }
+
+    /**
+     * Total size of a stats payload that carries {@code attributeCount} attribute ints.
+     *
+     * <p>The attribute count is not written on the wire: both sides derive it from
+     * {@code JRMCoreH.PlyrAttrbts.length}, which is why a peer on another build cannot be
+     * detected from the payload itself — only from the header and from this expected size.
+     */
+    public static int frameBytes(int attributeCount) {
+        int attributes = attributeCount < 0 ? 0 : attributeCount;
+        return HEADER_BYTES + FIXED_BODY_BYTES + 4 * attributes;
+    }
+
+    /**
+     * Refuses a frame that cannot hold the complete packet for {@code attributeCount} attributes.
+     *
+     * <p>{@link #checkMinimumSize} only proves the header fits. A frame that passes it can still
+     * end before {@code readLong}, which would surface as Netty's
+     * {@code IndexOutOfBoundsException} with no indication of which side is wrong. This check runs
+     * before the first field is read and names both sizes.
+     */
+    public static void checkFrameSize(int readableBytes, int attributeCount) {
+        checkMinimumSize(readableBytes);
+        int attributes = attributeCount < 0 ? 0 : attributeCount;
+        int expected = frameBytes(attributes);
+        if (readableBytes < expected) {
+            reject("truncated frame: " + readableBytes + " byte(s), a complete BigTP packet with "
+                    + attributes + " attribute(s) needs " + expected + " (" + HEADER_BYTES
+                    + " header + " + FIXED_BODY_BYTES + " fixed body + 4*" + attributes
+                    + "). The sender is not running the same JRMCore build.");
+        }
+    }
+
+    /**
+     * {@link #checkFrameSize} for the attribute array itself, so a null array is treated as zero
+     * attributes instead of failing with a {@code NullPointerException} inside the patched packet.
+     */
+    public static void checkFrameSize(int readableBytes, int[] attributes) {
+        checkFrameSize(readableBytes, attributes == null ? 0 : attributes.length);
     }
 
     /** Refuses a payload that does not carry the BigTP magic. */
