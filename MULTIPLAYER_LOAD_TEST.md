@@ -132,10 +132,11 @@ io.netty.handler.codec.DecoderException: java.lang.IndexOutOfBoundsException:
 - O buffer do pacote tinha **9 bytes** e o decodificador tentou ler o 10º — frame truncado/desalinhado.
 - Repetido em **dois clientes independentes**, em momentos diferentes (20:19:05 e 20:22:04), ambos logo
   após alteração de TP. Não ocorreu antes do início dos comandos de carga.
-- **Causa não atribuída.** Não é possível afirmar daqui se o frame veio truncado do servidor (escrita de
-  pacote fora da thread do Netty durante a sincronização de TP) ou de incompatibilidade de efeito. Precisa
-  de reprodução com captura do lado do servidor (por exemplo, log de pacotes de efeito) antes de tratar
-  como bug do mod.
+- **Causa atribuída (2026-12-04, reprodução controlada):** o frame não sai truncado do servidor.
+  Reprodução: servidor de teste sem Ars Magica 2, cliente com Ars Magica 2; comando `effect TestInvest 1 10 1`
+  fez o servidor enviar `S1DPacketEntityEffect` vanilla e o cliente (transformado pelo preloader do AM2)
+  caiu em `readByte` no 9º byte. O servidor permaneceu de pé, sem exceção. Causa real: incompatibilidade
+  de modpack (AM2 client-only), não bug do BigTP. Detalhe e tentativa de correção em `REMAINING_RISKS.md` B4.
 - Registrado como **B4** em `REMAINING_RISKS.md`.
 
 Crash anterior do cliente (17:52, `Rendering item`, `ItemStack.func_77960_j`) é de GUI de inventário

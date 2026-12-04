@@ -1,7 +1,0 @@
-[bignum] jrmcTplong=9.000.000.000.000.000.000 jrmcTpint=2147483647 -> read=2147483647 loss=8999999997852516353
-[1.1.x] jrmcTpL=1234567890123 -> read=1234567890123
-[vanilla] jrmcTpint=1500000 -> read=1500000 authority=1500000
-[vanilla em INT_MAX] jrmcTpint=2147483647 -> read=2147483647
-[ancestral] jrmcTp=32000 (short) -> read=32000
-[novo] tag vazia -> read=0
-[inconsistente] jrmcTpint=-5 -> read=0
