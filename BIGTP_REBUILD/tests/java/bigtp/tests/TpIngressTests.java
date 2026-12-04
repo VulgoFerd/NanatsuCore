@@ -80,6 +80,44 @@ final class TpIngressTests {
         Assert.equal("two events", 2_000L, TpAccess.read(nbt));
     }
 
+    /**
+     * A replayed request buys one event, never a multiple of it: the per-event ceiling applies to
+     * each call and the balance is accumulated, not multiplied.
+     */
+    static void aReplayCannotExceedOneEventPerCall() {
+        NBTTagCompound nbt = withBalance(0L);
+        for (int i = 0; i < 3; i++) {
+            TpAccess.gainCompat(nbt, TpStore.KEY_MIRROR, Integer.MAX_VALUE);
+        }
+        Assert.equal("three calls, three capped events", 3L * TpStore.MAX_GAIN_PER_EVENT,
+                TpAccess.read(nbt));
+    }
+
+    /**
+     * Out-of-order write: a legacy absolute write uses the current balance as the reference, so a
+     * stale saturated value is a no-op instead of a second gain.
+     */
+    static void aStaleSaturatedLegacyWriteCannotRaiseTheBalance() {
+        NBTTagCompound nbt = withBalance(3_000_000_000L);
+        Assert.equal("mirror is saturated", Integer.MAX_VALUE, TpAccess.readInt(nbt));
+        TpAccess.setCompat(nbt, TpStore.KEY_MIRROR, Integer.MAX_VALUE);
+        Assert.equal("stale write changed nothing", 3_000_000_000L, TpAccess.read(nbt));
+    }
+
+    /** An accepted gain is written to the diagnostic log so a replay is visible. */
+    static void acceptedGainsAreLogged() throws Exception {
+        java.io.File f = new java.io.File(System.getProperty("java.io.tmpdir"),
+                "bigtp-ingress-" + System.nanoTime() + ".log");
+        f.delete();
+        bigtp.core.BigTpLog.configure(f, 1L << 20);
+        bigtp.core.BigTpLog.reset();
+        NBTTagCompound nbt = withBalance(10L);
+        TpAccess.gainCompat(nbt, TpStore.KEY_MIRROR, 90);
+        String text = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8");
+        Assert.isTrue("accepted gain logged", text.contains("INGRESS ACCEPT delta=90"));
+        f.delete();
+    }
+
     static void otherKeysAreForwardedUntouched() {
         NBTTagCompound nbt = withBalance(100L);
         TpAccess.gainCompat(nbt, "jrmcExp", -5);

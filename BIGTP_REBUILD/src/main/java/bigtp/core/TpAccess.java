@@ -380,6 +380,12 @@ public final class TpAccess {
             return;
         }
         TpStore.gain(new McTag(nbt), applied);
+        // Accepted client-driven gains are rare (one per reward/purchase event) and are the only
+        // ones an operator cannot reconstruct from the game log, so each one is recorded with the
+        // resulting balance. Repeated identical lines are how a replayed packet shows up.
+        if (verdict == TpIngress.Verdict.ACCEPT) {
+            debug("INGRESS ACCEPT delta=" + applied + " balance=" + read(nbt));
+        }
     }
 
     /**
