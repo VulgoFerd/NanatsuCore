@@ -39,7 +39,7 @@ mkdir -p build/stub-classes build/classes build/test-classes build/patcher-class
 echo "== 3/7 compile (Java 8 target) =="
 javac -nowarn --release 8 -d build/stub-classes $(find src/stubs/java -name '*.java')
 javac -nowarn --release 8 -d build/classes -cp build/stub-classes $(find src/main/java -name '*.java')
-javac -nowarn --release 8 -d build/patcher-classes -cp "$ASM" src/patcher/java/bigtp/patcher/*.java
+javac -nowarn --release 8 -d build/patcher-classes -cp "$ASM;build/classes" src/patcher/java/bigtp/patcher/*.java
 javac -nowarn --release 8 -d build/test-classes -cp "build/classes;build/stub-classes;build/patcher-classes;$ASM" $(find tests/java -name '*.java')
 javac -nowarn --release 8 -d build/tool-classes -cp "$ASM" tools/src/bigtp/scan/*.java
 javac -nowarn --release 8 -d build/tool-classes -cp "build/classes;$ASM" tools/src/bigtp/migrate/*.java
@@ -49,9 +49,11 @@ java -cp "build/tool-classes;$ASM" bigtp.scan.TpSiteScanner originals/JRMCore-v1
 java -cp "build/tool-classes;$ASM" bigtp.scan.TpSiteScanner originals/npcdbc-1.2.1-hotfix1.jar build/sites-npcdbc.tsv jrmcTpint
 java -cp "build/tool-classes;$ASM" bigtp.scan.TpSiteScanner originals/DragonBlockC-v1.4.85.jar build/sites-dbc.tsv jrmcTpint
 
-echo "== 5/7 unit tests =="
-java -cp "build/classes;build/stub-classes;build/patcher-classes;build/test-classes;$ASM" \
+echo "== 5/7 unit tests (with -Xverify:all) =="
+java -Xverify:all -cp "build/classes;build/stub-classes;build/patcher-classes;build/test-classes;$ASM" \
     bigtp.tests.TestRunner | tee logs/unit-tests.log
+java -Xverify:all -Dbigtp.log=0 -cp "build/classes;build/stub-classes;build/test-classes" \
+    bigtp.tests.DisabledLogTest | tee logs/log-disabled-test.log
 
 echo "== 6/7 patch (staging) =="
 STAGE="build/staging"

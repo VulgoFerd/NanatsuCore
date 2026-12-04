@@ -1,5 +1,6 @@
 package bigtp.patcher;
 
+import bigtp.core.Protocol;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
@@ -50,6 +51,7 @@ public final class TpPatcher implements Opcodes {
 
     static final String TP = "jrmcTpint";
     static final String ACCESS = "bigtp/core/TpAccess";
+    static final String PROTOCOL = "bigtp/core/Protocol";
 
     /** How far back from a store the {@code Integer.parseInt} call may sit. */
     private static final int PARSE_LOOKBACK = 6;
@@ -60,7 +62,7 @@ public final class TpPatcher implements Opcodes {
     private static final String GET_INT_NBT = "func_74762_e";
 
     /** Methods that read or write the TP key; only these are rewritten. */
-    private static final String[] TP_METHODS = {
+    static final String[] TP_METHODS = {
         "JinRyuu/JRMCore/ComJrmc#func_71515_b",
         "JinRyuu/JRMCore/ComJrmcCheck#func_71515_b",
         "JinRyuu/JRMCore/ComJrmcRacialSkill#func_71515_b",
@@ -337,6 +339,22 @@ public final class TpPatcher implements Opcodes {
                     "writeLong", "(J)Lio/netty/buffer/ByteBuf;");
             if (!ok) {
                 fail("JRMCorePStats2.toBytes: expected writeInt(curTP) not found");
+            } else {
+                // Version header: magic + layout version, written before the payload so the peer
+                // can tell a 64-bit BigTP packet from the stock 32-bit one.
+                InsnList header = new InsnList();
+                header.add(new VarInsnNode(ALOAD, 1));
+                header.add(new LdcInsnNode(Integer.valueOf(Protocol.MAGIC)));
+                header.add(new MethodInsnNode(INVOKEVIRTUAL, "io/netty/buffer/ByteBuf", "writeInt",
+                        "(I)Lio/netty/buffer/ByteBuf;", false));
+                header.add(new InsnNode(POP));
+                header.add(new VarInsnNode(ALOAD, 1));
+                header.add(new LdcInsnNode(Integer.valueOf(Protocol.CURRENT_VERSION)));
+                header.add(new MethodInsnNode(INVOKEVIRTUAL, "io/netty/buffer/ByteBuf", "writeInt",
+                        "(I)Lio/netty/buffer/ByteBuf;", false));
+                header.add(new InsnNode(POP));
+                toBytes.instructions.insert(header);
+                log.add("patched JRMCorePStats2.toBytes: protocol header " + Protocol.describe());
             }
         }
 
@@ -373,6 +391,28 @@ public final class TpPatcher implements Opcodes {
                     insert.add(new MethodInsnNode(INVOKESTATIC, ACCESS, "mirror", "(J)I", false));
                     insert.add(new FieldInsnNode(PUTFIELD, cn.name, "curTP", "I"));
                     fromBytes.instructions.insert(longStore, insert);
+
+                    // Validate the version header before the first field is read. On a mismatch
+                    // the method throws a ProtocolException with a readable reason, so no field
+                    // is ever assigned from bytes written by an incompatible peer.
+                    InsnList check = new InsnList();
+                    check.add(new VarInsnNode(ALOAD, 1));
+                    check.add(new MethodInsnNode(INVOKEVIRTUAL, "io/netty/buffer/ByteBuf",
+                            "readableBytes", "()I", false));
+                    check.add(new MethodInsnNode(INVOKESTATIC, PROTOCOL, "checkMinimumSize",
+                            "(I)V", false));
+                    check.add(new VarInsnNode(ALOAD, 1));
+                    check.add(new MethodInsnNode(INVOKEVIRTUAL, "io/netty/buffer/ByteBuf", "readInt",
+                            "()I", false));
+                    check.add(new MethodInsnNode(INVOKESTATIC, PROTOCOL, "checkMagic",
+                            "(I)V", false));
+                    check.add(new VarInsnNode(ALOAD, 1));
+                    check.add(new MethodInsnNode(INVOKEVIRTUAL, "io/netty/buffer/ByteBuf", "readInt",
+                            "()I", false));
+                    check.add(new MethodInsnNode(INVOKESTATIC, PROTOCOL, "checkVersion",
+                            "(I)V", false));
+                    fromBytes.instructions.insert(check);
+                    log.add("patched JRMCorePStats2.fromBytes: header validated before the payload");
                 }
             }
         }

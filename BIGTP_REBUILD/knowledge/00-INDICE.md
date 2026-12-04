@@ -26,6 +26,7 @@ Documentação técnica da nova implementação do BigTP. Todo número aqui foi 
 | 07 | [`07-licoes-da-implementacao-anterior.md`](07-licoes-da-implementacao-anterior.md) | o que a referência antiga ensinou e onde divergiu |
 | 08 | [`08-hud-e-validacao-visual.md`](08-hud-e-validacao-visual.md) | HUD de 64 bits e a lista do que falta ver na tela |
 | 09 | [`09-validacao-em-jogo.md`](09-validacao-em-jogo.md) | Roteiro de teste em servidor descartável + checklist aberta |
+| 10 | [`10-protocolo-e-validacao.md`](10-protocolo-e-validacao.md) | cabeçalho de protocolo do pacote, validação de entrada, limites |
 
 ## Resumo de uma página
 

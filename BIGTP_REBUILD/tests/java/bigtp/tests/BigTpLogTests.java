@@ -66,6 +66,20 @@ final class BigTpLogTests {
         f.delete();
     }
 
+    static void createsMissingDirectories() throws IOException {
+        File base = new File(System.getProperty("java.io.tmpdir"),
+                "bigtp-journal-" + System.nanoTime());
+        File target = new File(new File(base, "logs"), "bigtp-debug.log");
+        BigTpLog.configure(target, 65536L);
+        BigTpLog.reset();
+        BigTpLog.write("diretorio criado");
+        Assert.isTrue("directory created", target.isFile());
+        Assert.isTrue("line written", read(target).contains("diretorio criado"));
+        target.delete();
+        new File(base, "logs").delete();
+        base.delete();
+    }
+
     static void survivesAnUnwritablePath() {
         File dir = new File(System.getProperty("java.io.tmpdir"),
                 "bigtp-dir-" + System.nanoTime());

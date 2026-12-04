@@ -88,15 +88,20 @@ Consequências comprovadas:
 `JinRyuu.JRMCore.p.JRMCorePStats2 implements IMessage`
 
 ```text
-int   curTP;        // <- TP
+int   curTP;        // <- TP (no rebuild: espelho saturado)
+long  curTPLong;    // <- TP de 64 bits (campo adicionado pelo rebuild)
 int   curExp;
 byte  align;
 int[] PlyrAttrbts;
 
 JRMCorePStats2()                          // inicializa PlyrAttrbts com o tamanho de JRMCoreH.PlyrAttrbts
-JRMCorePStats2(int, int, byte, int[])     // (curTP, curExp, align, attrs)
-void toBytes(ByteBuf)                     // writeInt(curTP); writeInt(curExp); writeByte(align); N x writeInt
-void fromBytes(ByteBuf)                   // readInt; readInt; readByte; N x readInt
+JRMCorePStats2(int, int, byte, int[])     // (curTP, curExp, align, attrs) - original
+JRMCorePStats2(long, int, byte, int[])    // (curTPLong, curExp, align, attrs) - rebuild
+
+// formato de fio do rebuild (protocolo 2, ver knowledge/10):
+//   int magic(0x42545032) | int version(2) | long curTPLong | int curExp | byte align | N x int
+void toBytes(ByteBuf)                     // cabeçalho + writeLong(curTPLong) + writeInt(curExp) + writeByte(align) + attrs
+void fromBytes(ByteBuf)                   // valida tamanho/magic/versão, depois lê os campos
 ```
 
 ### 4.2 Emissor

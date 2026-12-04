@@ -135,8 +135,13 @@ io.netty.handler.codec.DecoderException: java.lang.IndexOutOfBoundsException:
 - **Causa atribuída (2026-12-04, reprodução controlada):** o frame não sai truncado do servidor.
   Reprodução: servidor de teste sem Ars Magica 2, cliente com Ars Magica 2; comando `effect TestInvest 1 10 1`
   fez o servidor enviar `S1DPacketEntityEffect` vanilla e o cliente (transformado pelo preloader do AM2)
-  caiu em `readByte` no 9º byte. O servidor permaneceu de pé, sem exceção. Causa real: incompatibilidade
-  de modpack (AM2 client-only), não bug do BigTP. Detalhe e tentativa de correção em `REMAINING_RISKS.md` B4.
+  caiu em `readByte` no 9º byte. O servidor permaneceu de pé, sem exceção. Causa real: incompatibilidade de modpack (AM2 client-only), não bug do BigTP. Detalhe em
+  `REMAINING_RISKS.md` B4.
+- **Correção de registro (2026-12-04, rodada 2):** o log do **cliente** mostra o AM2 reescrevendo
+  `S1DPacketEntityEffect` (`readByte`→`readInt`); nenhum dos quatro logs de **servidor** mostra isso
+  (com AM2 instalado, só `World` aparece). Portanto a assimetria de formato **não está comprovada
+  como eliminada**: B4 é NÃO VERIFICADO, não RESOLVIDO. A checagem está em
+  `COMPATIBILITY_MATRIX.md` §4.3.
 - Registrado como **B4** em `REMAINING_RISKS.md`.
 
 Crash anterior do cliente (17:52, `Rendering item`, `ItemStack.func_77960_j`) é de GUI de inventário

@@ -99,6 +99,9 @@ public final class TpAccess {
     }
 
     static {
+        // The protocol version is logged once so an operator can tell from the server log which
+        // wire format this build speaks, and compare it with the client build they distributed.
+        debug("PROTOCOL " + Protocol.describe());
         // NBT conflicts found while reading TP are reported to bigtp-debug.log instead of
         // being silently reinterpreted.
         TpStore.setDiagnostics(new TpStore.Diagnostics() {
@@ -339,6 +342,16 @@ public final class TpAccess {
         gain(pres(player), delta);
     }
 
+    /** Number of client-supplied TP amounts refused since JVM start (diagnostics). */
+    public static long rejectedIngress() {
+        return TpIngress.rejected();
+    }
+
+    /** Number of client-supplied TP amounts clamped to the per-event ceiling. */
+    public static long cappedIngress() {
+        return TpIngress.capped();
+    }
+
     public static void spendP(EntityPlayer player, long delta) {
         spend(pres(player), delta);
     }
@@ -354,7 +367,19 @@ public final class TpAccess {
             nbt.func_74768_a(key, delta);
             return;
         }
-        TpStore.gain(new McTag(nbt), delta);
+        // This is the only TP write whose amount comes from the client (handleData). The amount
+        // is validated here, before the balance changes: a non-positive value is refused and a
+        // value above the original per-event ceiling (getMaxTP, 2e9) is clamped to it.
+        TpIngress.Verdict verdict = TpIngress.check(delta);
+        long applied = TpIngress.sanitized(delta);
+        if (verdict != TpIngress.Verdict.ACCEPT) {
+            debug("INGRESS " + verdict + " delta=" + delta + " applied=" + applied
+                    + " balance=" + read(nbt) + " rejected_total=" + TpIngress.rejected());
+        }
+        if (applied <= 0L) {
+            return;
+        }
+        TpStore.gain(new McTag(nbt), applied);
     }
 
     /**

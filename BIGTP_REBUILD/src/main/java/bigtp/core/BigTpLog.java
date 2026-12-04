@@ -108,6 +108,12 @@ public final class BigTpLog {
 
     private static void append(String text) {
         try {
+            File parent = file.getParentFile();
+            if (parent != null && !parent.isDirectory()) {
+                // A dedicated log directory is created on first use; if it cannot be created the
+                // write below fails and is swallowed like any other I/O problem.
+                parent.mkdirs();
+            }
             if (file.length() > maxBytes) {
                 rotate();
             }

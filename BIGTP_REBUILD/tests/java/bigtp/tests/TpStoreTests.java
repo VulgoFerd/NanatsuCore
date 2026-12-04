@@ -170,6 +170,34 @@ final class TpStoreTests {
         Assert.equal("b unchanged", 5L, TpStore.read(b));
     }
 
+    /** The legacy int field must never become the source of truth once the authority exists. */
+    static void mirrorWriteCannotOverrideAuthority() {
+        FakeTag tag = new FakeTag();
+        TpStore.write(tag, 9_000_000_000_000_000_000L);
+        tag.setInt(TpStore.KEY_MIRROR, 1_000);
+        Assert.equal("authority wins over the mirror", 9_000_000_000_000_000_000L,
+                TpStore.read(tag));
+        Assert.equal("authority untouched", 9_000_000_000_000_000_000L,
+                tag.getLong(TpStore.KEY_AUTHORITY));
+    }
+
+    static void longMaxRoundTrip() {
+        FakeTag tag = new FakeTag();
+        Assert.equal("write long max", Long.MAX_VALUE, TpStore.write(tag, Long.MAX_VALUE));
+        Assert.equal("read long max", Long.MAX_VALUE, TpStore.read(tag));
+        Assert.equal("gain stays saturated", Long.MAX_VALUE, TpStore.gain(tag, 1L));
+        Assert.equal("spend one", Long.MAX_VALUE - 1L, TpStore.spend(tag, 1L));
+        Assert.equal("mirror saturated", Integer.MAX_VALUE, tag.getInt(TpStore.KEY_MIRROR));
+    }
+
+    static void negativeCannotBeProduced() {
+        FakeTag tag = new FakeTag();
+        TpStore.write(tag, 50L);
+        Assert.equal("spend above balance floors at zero", 0L, TpStore.spend(tag, 100L));
+        Assert.equal("absolute negative write clamps to zero", 0L, TpStore.write(tag, -1L));
+        Assert.equal("read after clamp", 0L, TpStore.read(tag));
+    }
+
     static void unrelatedKeysPreserved() {
         FakeTag tag = new FakeTag().withInt("jrmcExp", 12345).withInt("jrmcBdy", 7);
         TpStore.write(tag, 8_000_000_000L);

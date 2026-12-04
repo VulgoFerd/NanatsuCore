@@ -1,5 +1,6 @@
 package bigtp.patcher;
 
+import bigtp.core.Protocol;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
@@ -134,6 +135,15 @@ public final class TpVerifier implements Opcodes {
         check("PStats2.fromBytes reads a long", calls(stats, "fromBytes", "io/netty/buffer/ByteBuf",
                 "readLong"), "readLong");
 
+        MethodNode toBytes = find(stats, "toBytes", "(Lio/netty/buffer/ByteBuf;)V");
+        MethodNode fromBytes = find(stats, "fromBytes", "(Lio/netty/buffer/ByteBuf;)V");
+        check("PStats2.toBytes writes the protocol magic before the payload",
+                hasIntConstantBefore(toBytes, Protocol.MAGIC, "writeLong"), "magic");
+        check("PStats2.toBytes writes the protocol version before the payload",
+                hasIntConstantBefore(toBytes, Protocol.CURRENT_VERSION, "writeLong"), "version");
+        check("PStats2.fromBytes validates the header before reading the payload",
+                validatesBeforeReadLong(fromBytes), "size+magic+version");
+
         ClassNode handler = node(entries, "JinRyuu/JRMCore/p/JRMCorePStats2$Handler");
         check("PStats2$Handler reads curTPLong", referencesField(handler, "curTPLong", "J"), "curTPLong");
         check("PStats2$Handler calls handleStats2L",
@@ -220,6 +230,114 @@ public final class TpVerifier implements Opcodes {
 
         check("no direct TP integer write left in ComJrmctp",
                 !writesTpKeyDirectly(cmd), "residual write");
+
+        // handleData is the only path whose TP amount comes from the client. Every other TP write
+        // must be fed by server-side state, so a client-parsed int must not sit directly in front
+        // of a shim write there. This is a window heuristic over a known instruction shape, not a
+        // full data-flow proof.
+        int clientFed = 0;
+        for (String spec : TpPatcher.TP_METHODS) {
+            int hash = spec.indexOf('#');
+            String className = spec.substring(0, hash);
+            String methodName = spec.substring(hash + 1);
+            if ("handleData".equals(methodName)) {
+                continue;
+            }
+            ClassNode cn = node(entries, className);
+            if (cn == null) {
+                continue;
+            }
+            for (MethodNode mn : cn.methods) {
+                if (mn.name.equals(methodName)) {
+                    clientFed += tpWritesFedByClientParse(mn);
+                }
+            }
+        }
+        check("no TP write outside handleData is fed by a client-parsed amount",
+                clientFed == 0, clientFed + " site(s)");
+    }
+
+    /**
+     * True when the method contains {@code LDC_INT value} before its first call to {@code call}
+     * preceded by a comparison or formatting use.
+     *
+     * <p>Used to prove the version header is written before any payload field.
+     */
+    private static boolean hasIntConstantBefore(MethodNode mn, int value, String beforeCall) {
+        if (mn == null || mn.instructions == null) {
+            return false;
+        }
+        boolean sawValue = false;
+        for (AbstractInsnNode n = mn.instructions.getFirst(); n != null; n = n.getNext()) {
+            if (n instanceof MethodInsnNode && beforeCall.equals(((MethodInsnNode) n).name)) {
+                return sawValue;
+            }
+            if (n instanceof org.objectweb.asm.tree.LdcInsnNode) {
+                Object c = ((org.objectweb.asm.tree.LdcInsnNode) n).cst;
+                if (c instanceof Integer && ((Integer) c).intValue() == value) {
+                    sawValue = true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** True when the three header validations all precede the long payload read. */
+    private static boolean validatesBeforeReadLong(MethodNode mn) {
+        if (mn == null || mn.instructions == null) {
+            return false;
+        }
+        boolean size = false;
+        boolean magic = false;
+        boolean version = false;
+        for (AbstractInsnNode n = mn.instructions.getFirst(); n != null; n = n.getNext()) {
+            if (!(n instanceof MethodInsnNode)) {
+                continue;
+            }
+            MethodInsnNode m = (MethodInsnNode) n;
+            if ("writeLong".equals(m.name) || "readLong".equals(m.name)) {
+                return size && magic && version;
+            }
+            if (!TpPatcher.PROTOCOL.equals(m.owner)) {
+                continue;
+            }
+            if ("checkMinimumSize".equals(m.name)) {
+                size = true;
+            } else if ("checkMagic".equals(m.name)) {
+                magic = true;
+            } else if ("checkVersion".equals(m.name)) {
+                version = true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Counts shim TP writes whose value expression is preceded by {@code Integer.parseInt} inside
+     * a short window: the shape of an amount taken straight from the packet.
+     */
+    private static int tpWritesFedByClientParse(MethodNode mn) {
+        int n = 0;
+        for (AbstractInsnNode i = mn.instructions.getFirst(); i != null; i = i.getNext()) {
+            if (!TpPatcher.isTpWrite(i)) {
+                continue;
+            }
+            AbstractInsnNode cur = i;
+            for (int k = 0; k < 8 && cur != null; k++) {
+                cur = cur.getPrevious();
+                while (cur != null && cur.getOpcode() < 0) {
+                    cur = cur.getPrevious();
+                }
+                if (cur instanceof MethodInsnNode) {
+                    MethodInsnNode m = (MethodInsnNode) cur;
+                    if ("java/lang/Integer".equals(m.owner) && "parseInt".equals(m.name)) {
+                        n++;
+                        break;
+                    }
+                }
+            }
+        }
+        return n;
     }
 
     /**

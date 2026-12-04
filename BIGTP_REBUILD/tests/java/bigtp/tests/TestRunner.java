@@ -11,6 +11,8 @@ public final class TestRunner {
 
     public static void main(String[] args) {
         TestRunner runner = new TestRunner();
+        runner.run("log: suite output goes to a temp file",
+                ProtocolTests::suiteRedirectsTheLog);
         runner.run("store: empty tag reads zero", TpStoreTests::emptyReadsZero);
         runner.run("store: integer boundary values", TpStoreTests::boundaryValues);
         runner.run("store: migration from legacy int", TpStoreTests::migrateFromInt);
@@ -26,6 +28,11 @@ public final class TestRunner {
         runner.run("store: legacy write above INT_MAX cannot multiply", TpStoreTests::legacyWriteDoesNotMultiply);
         runner.run("store: wrapped gain is rejected", TpStoreTests::wrappedGainRejected);
         runner.run("store: two tags stay isolated", TpStoreTests::isolation);
+        runner.run("store: mirror write cannot override the authority",
+                TpStoreTests::mirrorWriteCannotOverrideAuthority);
+        runner.run("store: Long.MAX_VALUE round trip", TpStoreTests::longMaxRoundTrip);
+        runner.run("store: a negative balance cannot be produced",
+                TpStoreTests::negativeCannotBeProduced);
         runner.run("store: unrelated keys preserved", TpStoreTests::unrelatedKeysPreserved);
         runner.run("migrate: jrmcTplong at 2^31", TpMigrationTests::legacyLongAtIntBoundary);
         runner.run("migrate: jrmcTplong at 2^32", TpMigrationTests::legacyLongAbove32Bits);
@@ -54,13 +61,47 @@ public final class TestRunner {
         runner.run("access: read above INT_MAX saturates", TpAccessTests::readIntSaturates);
         runner.run("access: forget releases the tracked state",
                 TpAccessTests::forgetReleasesTrackedState);
-        runner.run("access: stale bookkeeping expires", TpAccessTests::staleStateExpires);
+                runner.run("access: stale bookkeeping expires",
+                TpAccessTests::staleStateExpires);
+        runner.run("access: 5000 lifecycles do not leak",
+                TpAccessTests::manyLifecyclesDoNotLeak);
+        runner.run("access: 2000 stale entries expire in one sweep",
+                TpAccessTests::expiryAtScale);
         runner.run("log: enabled by default", BigTpLogTests::enabledByDefault);
         runner.run("log: writes timestamped lines", BigTpLogTests::writesTimestampedLines);
         runner.run("log: rotates at the size limit", BigTpLogTests::rotatesAtTheLimit);
+        runner.run("log: creates a missing directory", BigTpLogTests::createsMissingDirectories);
         runner.run("log: collapses repeated lines", BigTpLogTests::collapsesRepeatedLines);
         runner.run("log: an unwritable path never throws",
                 BigTpLogTests::survivesAnUnwritablePath);
+        runner.run("protocol: the current header is accepted",
+                ProtocolTests::acceptsCurrentVersion);
+        runner.run("protocol: a truncated frame is refused",
+                ProtocolTests::refusesTruncatedFrame);
+        runner.run("protocol: a stock (headerless) packet is refused",
+                ProtocolTests::refusesStockPacket);
+        runner.run("protocol: an older layout is refused",
+                ProtocolTests::refusesOlderVersion);
+        runner.run("protocol: a newer layout is refused",
+                ProtocolTests::refusesNewerVersion);
+        runner.run("protocol: a garbage version is refused",
+                ProtocolTests::refusesGarbageVersion);
+        runner.run("protocol: the layout is described for the log",
+                ProtocolTests::describesTheLayout);
+        runner.run("protocol: rejections are logged", ProtocolTests::rejectionsAreLogged);
+        runner.run("ingress: non-positive amounts are refused",
+                TpIngressTests::refusesNonPositive);
+        runner.run("ingress: above the original ceiling is clamped",
+                TpIngressTests::capsAboveTheOriginalCeiling);
+        runner.run("ingress: legitimate amounts pass", TpIngressTests::acceptsLegitimateAmounts);
+        runner.run("ingress: rejections and clamps are counted",
+                TpIngressTests::countersRecordRejectionsAndCaps);
+        runner.run("ingress: an invalid amount cannot raise the balance",
+                TpIngressTests::invalidAmountCannotIncreaseTheBalance);
+        runner.run("ingress: repeated packets add one event each",
+                TpIngressTests::repeatedPacketsAccumulateOneCapEach);
+        runner.run("ingress: other keys are forwarded untouched",
+                TpIngressTests::otherKeysAreForwardedUntouched);
         runner.run("patch: both confirmation messages read the long balance",
                 bigtp.patcher.MessageRewriteTest::rewritesBothMessages);
         runner.run("patch: the delta stays on the int overload",

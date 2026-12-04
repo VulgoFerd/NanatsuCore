@@ -49,6 +49,30 @@ final class TpAccessTests {
         Assert.equal("nothing tracked after expiry", 0, TpAccess.trackedPlayers());
     }
 
+    /** Many create/consume/forget cycles must leave the bookkeeping map empty. */
+    static void manyLifecyclesDoNotLeak() {
+        for (int i = 0; i < 5000; i++) {
+            UUID id = UUID.randomUUID();
+            TpAccess.flagForSync(id);
+            Assert.isTrue("pending push " + i, TpAccess.consumeSyncRequest(id));
+            TpAccess.forget(id);
+        }
+        Assert.equal("nothing tracked after 5000 lifecycles", 0, TpAccess.trackedPlayers());
+    }
+
+    /** Expiry must settle a large number of abandoned entries in one sweep. */
+    static void expiryAtScale() {
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < 2000; i++) {
+            TpAccess.flagForSync(UUID.randomUUID());
+        }
+        Assert.equal("2000 tracked", 2000, TpAccess.trackedPlayers());
+        Assert.equal("fresh sweep keeps them", 0, TpAccess.expireStale(now));
+        Assert.equal("all stale entries expire", 2000,
+                TpAccess.expireStale(now + 11L * 60L * 1000L));
+        Assert.equal("map empty", 0, TpAccess.trackedPlayers());
+    }
+
     static void readIntSaturates() {
         NBTTagCompound nbt = new NBTTagCompound();
         TpAccess.set(nbt, 42L);
