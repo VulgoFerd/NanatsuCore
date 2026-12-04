@@ -5,6 +5,11 @@ com **um único jogador**. Não cobre multiplayer, carga ou sessão longa — po
 disponível não comporta. Nada neste documento foi executado; cada item está marcado como
 **NÃO EXECUTADO** até que alguém rode e registre a saída.
 
+> **Execução de 2026-12-04 (1 jogador):** servidor e login rodaram com os JARs de `dist/` numa cópia
+do servidor de teste. Resultado item a item, evidências e o que ficou bloqueado estão em
+> `TEST_RESULTS.md` §9. Resumo: 1.1, 1.2, 1.3, 2.1, 5.1–5.4 e 7.1–7.2 verdes; 2.2 não verificado
+> (HUD); 2.3 divergiu do roteiro; 3.x/4.x bloqueados por falta de entrada no cliente.
+
 Regra: **nunca** use o mundo de produção. Copie o mundo e o `playerdata` para uma pasta de teste e
 trabalhe sobre a cópia.
 
@@ -26,17 +31,17 @@ trabalhe sobre a cópia.
 
 | # | Ação | Evidência esperada | Estado |
 |---|---|---|---|
-| 1.1 | subir o servidor dedicado | log termina em `Done (…)` sem `DuplicateModsFoundException` | NÃO EXECUTADO |
-| 1.2 | conferir a versão do protocolo | `PROTOCOL protocol v2 (magic 0x42545032, supported 2..2, header 8 bytes)` no log | NÃO EXECUTADO |
-| 1.3 | com AM2 instalado, conferir a transformação | `Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect` (ou ausência **nos dois** lados) | NÃO EXECUTADO |
+| 1.1 | subir o servidor dedicado | log termina em `Done (…)` sem `DuplicateModsFoundException` | **PASS** — `Done (2,605s)` e `Done (7,107s)` após reinício |
+| 1.2 | conferir a versão do protocolo | `PROTOCOL protocol v2 (magic 0x42545032, supported 2..2, header 8 bytes)` no log | **PASS** — sai no 1º login (02:56:03.663), não no boot |
+| 1.3 | com AM2 instalado, conferir a transformação | `Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect` (ou ausência **nos dois** lados) | **PASS** — presente no servidor em 02:36:07 |
 
 ## 2. Login e sincronização
 
 | # | Ação | Evidência esperada | Estado |
 |---|---|---|---|
-| 2.1 | entrar com o personagem de teste | login sem `ProtocolException` no cliente e sem `PROTO …` no servidor | NÃO EXECUTADO |
-| 2.2 | conferir o saldo na HUD e em `/jrmctp` | mesmo valor nos dois | NÃO EXECUTADO |
-| 2.3 | conferir `SYNCPERIODIC` no `bigtp-debug.log` | linhas com `tp=<saldo>` nos primeiros ~100 ticks e depois a cada 40 | NÃO EXECUTADO |
+| 2.1 | entrar com o personagem de teste | login sem `ProtocolException` no cliente e sem `PROTO …` no servidor | **PASS** — `missing mods []`, 42 mods, conexão modded estabelecida |
+| 2.2 | conferir o saldo na HUD e em `/jrmctp` | mesmo valor nos dois | **NÃO VERIFICADO** — HUD não lida; saldo 0 coerente entre log e `.dat` |
+| 2.3 | conferir `SYNCPERIODIC` no `bigtp-debug.log` | linhas com `tp=<saldo>` nos primeiros ~100 ticks e depois a cada 40 | **DIVERGE** — só `n=0,1,2` por sessão; depois `setCompat(jrmcTpint)` a cada ~1 s |
 
 ## 3. Ganho e gasto
 
@@ -61,10 +66,10 @@ trabalhe sobre a cópia.
 
 | # | Ação | Evidência esperada | Estado |
 |---|---|---|---|
-| 5.1 | sair (logout) | playerdata gravado; `jrmcTplong` acompanha o saldo **se já existia** | NÃO EXECUTADO |
-| 5.2 | reconectar | saldo idêntico ao do logout | NÃO EXECUTADO |
-| 5.3 | parar e subir o servidor | saldo idêntico após reinício | NÃO EXECUTADO |
-| 5.4 | inspecionar o `.dat` com `PlayerdataMigration --in <cópia>` (dry-run) | `jrmcTpL` presente e igual ao saldo mostrado em jogo | NÃO EXECUTADO |
+| 5.1 | sair (logout) | playerdata gravado; `jrmcTplong` acompanha o saldo **se já existia** | **PASS** — `.dat` gravado com `jrmcTpL = 0` |
+| 5.2 | reconectar | saldo idêntico ao do logout | **PASS** — novo login em 03:01:28 |
+| 5.3 | parar e subir o servidor | saldo idêntico após reinício | **PASS** — saldo 0 antes e depois |
+| 5.4 | inspecionar o `.dat` com `PlayerdataMigration --in <cópia>` (dry-run) | `jrmcTpL` presente e igual ao saldo mostrado em jogo | **PASS** — `jrmcTpL = 0`, `divergencia: false` |
 
 ## 6. Migração de dados antigos
 
@@ -79,9 +84,9 @@ trabalhe sobre a cópia.
 
 | # | Ação | Evidência esperada | Estado |
 |---|---|---|---|
-| 7.1 | procurar `PROTO` no log do cliente e do servidor | nenhuma linha em operação normal | NÃO EXECUTADO |
-| 7.2 | procurar `INGRESS NOT_POSITIVE`/`CAPPED` | nenhuma em operação normal | NÃO EXECUTADO |
-| 7.3 | conferir rotação do `bigtp-debug.log` | arquivo ≤ 1 MiB; `.1` criado ao passar do limite | NÃO EXECUTADO |
+| 7.1 | procurar `PROTO` no log do cliente e do servidor | nenhuma linha em operação normal | **PASS** — 0 linhas |
+| 7.2 | procurar `INGRESS NOT_POSITIVE`/`CAPPED` | nenhuma em operação normal | **PASS** — 0 linhas |
+| 7.3 | conferir rotação do `bigtp-debug.log` | arquivo ≤ 1 MiB; `.1` criado ao passar do limite | **PARCIAL** — 14.456 B, limite não atingido |
 | 7.4 | subir com `-Dbigtp.log=0` | nenhum `bigtp-debug.log` novo; jogo normal | NÃO EXECUTADO |
 | 7.5 | teste negativo de protocolo: cliente novo × servidor antigo | cliente recusa com `BigTP protocol: missing BigTP protocol header …` e cai, sem crash de índice | NÃO EXECUTADO |
 

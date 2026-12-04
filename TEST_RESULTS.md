@@ -163,7 +163,7 @@ Não são falhas do projeto; são limites do ambiente. Nenhum deles é apresenta
 |---|---|---|
 | N1 | Multiplayer com 3–20 jogadores (TPS, MSPT, GC, RAM) | fora do escopo desta rodada por instrução; a máquina já não sustenta 3 clientes (2,26 GB livres com servidor + 2 clientes) |
 | N2 | Sessão longa (> 30 min) com os JARs desta rodada | não executada |
-| N3 | In-game com um jogador usando os JARs desta rodada | não executada nesta rodada (a evidência in-game de 2026-12-03 é do build anterior; o pacote mudou de formato) |
+| N3 | In-game com um jogador usando os JARs desta rodada | **parcialmente executada depois deste quadro** — servidor + login + HUD não lida por falta de entrada permitida; ver §9 |
 | N4 | Aplicação real de efeito de poção com AM2 e cliente conectado | sem display para LWJGL nesta sessão |
 | N5 | Migração de playerdata real | a ferramenta existe e é testada; a execução sobre save real não foi feita nesta rodada |
 | N6 | HUD/telas inspecionadas visualmente | não executado |
@@ -211,3 +211,99 @@ resumo: arquivos=5 migrados=1 valor_alterado=1 ignorados=0 falhas=0
 
 `sha256sum` dos 5 arquivos de origem comparado antes e depois: **idêntico** — a origem não foi
 tocada.
+
+---
+
+## 9. Homologação individual em jogo (2026-12-04, 1 jogador)
+
+Roteiro de `HOMOLOGATION_SINGLE_PLAYER.md` executado sobre uma **cópia** do servidor de teste,
+com os 3 JARs de `dist/` (hashes de §7) nos dois lados. **Um único jogador** (`max-players=1`);
+nenhum teste de carga.
+
+Ambiente montado: `AUDITORIA_DBC/HOMOLOG_SINGLE_PLAYER` (cópia de `BigTP_Test_Server`, sem tocar
+no original), porta **25566** (a 25565 estava ocupada por outro processo do sistema), `online-mode=false`,
+`-Xmx3G -Dbigtp.log=1`, Java 1.8.0_503. Cliente: `nntdarkmp_testD`, `-Xmx2G`, `FMLTweaker`,
+`--server 127.0.0.1 --port 25566 --username TestPlayer`.
+
+### 9.1 Resultado item a item
+
+| # | Ação | Resultado | Evidência |
+|---|---|---|---|
+| 0.1 | `check_mods_duplicados.sh` | **PASS** | 14 pastas `mods/` sem duplicata (1 JAR por mod) |
+| 0.2 | hashes dos 3 JARs nos dois lados | **PASS** | servidor e cliente com `5eb8b074…`, `7069bfa9…`, `3fdbf8c5…` |
+| 0.3 | SHA-256 do JAR do Ars Magica 2 nos dois lados | **PASS** | `be425660daa136a83c5c736544862507e2d153464a4b0bca72315f91a7f369df` nos dois |
+| 0.4 | mundo copiado, hash registrado | **PASS** | cópia; `level.dat` = `0253d3bb…` (original intocado) |
+| 0.5 | subir com `-Dbigtp.log=1` | **PASS** | `bigtp-debug.log` criado no primeiro login (02:56:03) |
+| 1.1 | servidor dedicado | **PASS** | `Done (2,605s)` e, após reinício, `Done (7,107s)`; nenhum `DuplicateModsFoundException` |
+| 1.2 | versão do protocolo no log | **PASS** (com ressalva de momento) | `02:56:03.663 PROTOCOL protocol v2 (magic 0x42545032, supported 2..2, header 8 bytes)`; repetida em `03:01:28.484`. **Não** sai no boot: sai quando `TpAccess` carrega, no primeiro login |
+| 1.3 | transformação do AM2 com o mod instalado | **PASS** | servidor registrou `Core: Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect` (02:36:07), além de `PotionEffect` (02:35:55) e `World` (02:35:32) |
+| 2.1 | entrar com o personagem de teste | **PASS** | `Client protocol version 2`, `Client attempting to join with 42 mods`, `Attempting connection with missing mods []`, `Server side modded connection established`, `TestPlayer joined the game` |
+| 2.2 | saldo na HUD e em `/jrmctp` | **NÃO VERIFICADO** | HUD não lida (sem entrada sintética); o saldo do servidor era 0 em §2.3 e no `.dat` (§5.4) — consistente, mas a tela não foi vista |
+| 2.3 | `SYNCPERIODIC` no `bigtp-debug.log` | **DIVERGE DO ROTEIRO** | só `n=0,1,2` por sessão (0,25–0,43 s entre eles) e mais nada até o fim da sessão; no lugar, `setCompat(jrmcTpint)` a cada ~1 s. Ver §9.2 |
+| 3.1–3.5 | ganho, `/jrmctp take|add`, compra tipo 80, gasto em técnica | **NÃO EXECUTADO** | comandos exigem jogador; o console não recebeu entrada (stdin consumido por `| tee`) e não é permitido injetar teclado no cliente. Ver §9.3 |
+| 4.1–4.4 | valores acima de `Integer.MAX_VALUE` em jogo | **NÃO EXECUTADO** | mesma razão de 3.x; o caminho de 64 bits está coberto offline (§2) |
+| 5.1 | logout grava playerdata | **PASS** | ao parar o servidor, `world/playerdata/bb77495a-….dat` (1.345 B, 02:57) com `jrmcTpL = 0` |
+| 5.2 | reconectar | **PASS** | novo login em 03:01:28, sem `Disconnect` nem erro de protocolo |
+| 5.3 | parar e subir o servidor | **PASS** | segundo boot `Done (7,107s)`; saldo lido no log (`tp=0`) igual ao de antes |
+| 5.4 | inspecionar o `.dat` (dry-run) | **PASS** | `jrmcTpL: TAG_Long = 0`, `jrmcTpint: TAG_Int = 0`, `jrmcTplong: absent`, `divergencia: false`, `outras chaves intactas: true`, `falhas=0` |
+| 6.1–6.4 | migração de dados antigos | **já executado em cópia** (§8) | 5 arquivos, 1 migrado, 0 falhas; origem com hash idêntico |
+| 7.1 | `PROTO` nos logs | **PASS** | 0 linhas `PROTO ` no `bigtp-debug.log`; nenhum `ProtocolException` no cliente |
+| 7.2 | `INGRESS NOT_POSITIVE`/`CAPPED` | **PASS** | 0 ocorrências em operação normal |
+| 7.3 | rotação do log | **PARCIAL** | arquivo em 14.456 B, não chegou ao limite; a rotação só tem a evidência offline (§2) |
+| 7.4 | `-Dbigtp.log=0` em jogo | **NÃO EXECUTADO** | coberto só pelo teste em JVM separada (§2.1) |
+| 7.5 | cliente novo × servidor antigo | **NÃO EXECUTADO** | exigiria montar servidor stock; comportamento descrito só pelo formato do fio |
+
+### 9.2 Desvio encontrado no item 2.3 (não corrigido)
+
+O roteiro espera `SYNCPERIODIC` nos primeiros ~100 ticks e depois a cada 40. O observado foi:
+
+```text
+02:56:04.017 SYNCPERIODIC n=0 tp=0
+02:56:04.413 SYNCPERIODIC n=1 tp=0
+02:56:04.843 SYNCPERIODIC n=2 tp=0
+(silêncio até 02:57 e novamente até o servidor parar)
+```
+
+Depois disso o log recebe `setCompat(jrmcTpint) newValue=0 before=0 after=0 mirror=0` cerca de uma
+vez por segundo, durante toda a sessão. Não há erro, exceção ou recusa: o saldo lido pelo servidor
+permaneceu 0 e o `.dat` saiu com `jrmcTpL = 0`. Fica registrado como **divergência entre roteiro e
+comportamento observado**, sem alteração de código nesta rodada.
+
+### 9.3 Por que 3.x e 4.x não rodaram
+
+Os comandos `/jrmctp` são de jogador. As três formas de executá-los sem tocar no mouse/teclado do
+usuário não estavam disponíveis:
+
+1. digitar no cliente — proibido (entrada sintética);
+2. console do servidor — o processo foi iniciado com `java … \| tee log`, e a escrita no PTY não
+   chegou ao `stdin` do Java; `help` enviado dessa forma não produziu saída;
+3. RCON — exigiria reiniciar com `enable-rcon=true` e o comando continuaria sendo emitido pelo
+   console, sem `EntityPlayer`.
+
+Nada disso é falha dos JARs; é limite do ambiente desta sessão.
+
+### 9.4 Duplicatas de mod (achado desta rodada)
+
+As três primeiras tentativas de login morreram em `Timeout waiting for client thread to catch up!`
+com `Found a duplicate mod …` para 33 mods. Duas causas, ambas corrigidas **fora dos JARs**:
+
+1. o launcher de homologação colocava os JARs de `mods/` **também no classpath**, então o FML via
+   cada um três vezes (pasta + duas entradas) — o launcher passou a levar só bibliotecas;
+2. backups (`_backup_homolog_20261204/`, `_backup_1.1.1/`) estavam **dentro** de `mods/`, e o FML
+   varre subpastas — foram movidos para `nntdarkmp_testD/mods_backup/`.
+
+Com a lista limpa, o mesmo cliente entrou de primeira (02:56:03). O `check_mods_duplicados.sh`
+também passou a varrer subpastas (`find` sem `-maxdepth 1`), porque antes ele dava `[ok]` numa pasta
+que o FML reprovaria.
+
+### 9.5 Efeito colateral observado (fora do escopo do BigTP)
+
+`am2.preloader.AccessTransformers` falha ao registrar com `resource AM2_at.cfg not found`, o que
+impede o AccessTransformer do Ars Magica 2 de ser aplicado. As transformações de mixin
+(`S1DPacketEntityEffect`, `PotionEffect`, `World`) continuam ativas. É um problema de empacotamento
+do AM2 presente também nas rodadas anteriores; **não** foi alterado.
+
+### 9.6 O que continua faltando para promover o veredito
+
+Faltam 3.2–3.4, 4.1–4.4 e a leitura visual da HUD (2.2). O resto do critério do §8 do roteiro está
+verde **no nível de logs**.
