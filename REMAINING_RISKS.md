@@ -10,7 +10,7 @@ problema desapareceu.
 
 ## 1. Abertos
 
-### B4 — AM2 `S1DPacketEntityEffect` sem prova nos dois lados (ALTO)
+### B4 — AM2 `S1DPacketEntityEffect` nos dois lados (FECHADO em 2026-12-05)
 
 **O que está comprovado (bytecode):** `am2.preloader.BytecodeTransformers` transforma
 `net.minecraft.network.play.server.S1DPacketEntityEffect` reescrevendo o id do efeito de 1 para 4
@@ -45,9 +45,17 @@ AM2 original.
 - **Consequência:** a hipótese "artefato AM2 diferente em cada lado" **não se aplica** a este par de
   instâncias. Com o mesmo JAR e nenhum arquivo `*dragonapi*` em `mods/`, os dois guardas avaliam
   igual, então a transformação é simétrica por construção.
-- (2) e (3) continuam pendentes: exigem um efeito de poção aplicado com cliente conectado para ver a
-  linha `Core: Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect` no log
-  do servidor. Sem display/sessão, não há como produzi-la aqui.
+- (2) e (3) **fechadas em 2026-12-05 (runtime):** servidor dedicado novo com o mesmo AM2 e os três
+  JARs revisados, cliente 1.7.10 do mesmo par, `TestPlayer` conectado (01:42:48) e efeito aplicado por
+  RCON (`Given Speed (ID 1) * 3 to TestPlayer for 60 seconds`, 01:45:11). O log do servidor contém
+  `Core: Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect` (01:37:25) e o
+  do cliente a mesma linha (02:41:39). Detalhe novo e importante: a linha sai no **carregamento da
+  classe** (o AM2 carrega o pacote na inicialização), não quando o efeito é enviado — aplicar o efeito
+  não gera linha nova. Logs em `AUDITORIA_DBC/AM2_RUNTIME_Server/logs/`.
+- **Escopo do que foi testado:** par de 19 mods no servidor (AM2, CustomNPCs, AnimationAPI, unimixins,
+  scala e os três JARs) e o mesmo conjunto + JBRA no cliente — não o modpack completo de 34 mods. Os
+  três JARs do BigTP não referenciam `S1DPacketEntityEffect`, então não há caminho pelo qual entrem
+  nessa transformação.
 - O artefato `am25_nocofh.jar` (SHA `e68c59ad…`, coremod `MysteriumPatchesF`) **não** é o usado por
   essas instâncias; ele pertence a `AUDITORIA_DBC/AM25_NOCoFH_Server/`.
 

@@ -119,7 +119,7 @@ public static double round(double, int, int);
 | Dragon Block C 1.4.85 | **Comprovado (offline)** | 0 referências a chave de TP; só a leitura de exibição muda; verificador 10/10 |
 | JRMCore 1.3.51 | **Comprovado (offline)** | 7 classes com a chave, todas no patch set; verificador 51/51; bytecode de `round`, dos 4 sítios de custo e das 2 entradas de preço inspecionado |
 | NPCDBC 1.2.1-hotfix1 | **Comprovado com ressalva** | escrita redirecionada para o shim; `DBCData.TP` continua `int` (espelho saturado) |
-| Ars Magica 2 | **Presumido com base forte, não provado em runtime** | mesmo JAR (SHA `be425660…`) nos dois lados, mesmo coremod `AM2PreloaderContainer` → `BytecodeTransformers`; guardas avaliam igual. Falta ver a linha de transformação no log do servidor com efeito aplicado |
+| Ars Magica 2 | **Comprovado em runtime** | mesmo JAR (SHA `be425660…`) nos dois lados, mesmo coremod `AM2PreloaderContainer` → `BytecodeTransformers`; servidor dedicado transforma `S1DPacketEntityEffect` (log 01:37:25) e o cliente também (02:41:39), com jogador conectado e efeito aplicado por RCON |
 | CustomNPCs 1.11.1 | Parcial | `setTP` de script inerte (documentado) |
 
 ## E. Segurança do protocolo BTP2
@@ -160,7 +160,7 @@ public static double round(double, int, int);
 | Conferência visual da HUD | **NÃO EXECUTADO** |
 | Custo mostrado = custo descontado em jogo | **NÃO EXECUTADO** (no bytecode a fórmula e o modo são os mesmos; o array vem de lados diferentes) |
 | Login/logout/reconexão/salvamento em jogo | **NÃO EXECUTADO** |
-| Transformação AM2 no log do servidor com efeito | **NÃO EXECUTADO** |
+| Transformação AM2 no log do servidor | **APROVADO** (servidor + cliente, 2026-12-05) |
 | Teste de carga multiplayer | **NÃO APLICÁVEL** (fora de escopo por instrução) |
 
 ## G. Arquivos finais
@@ -191,5 +191,7 @@ e verificável.
 O que impede o carimbo "APROVADO": **nada desta build rodou dentro do jogo**. Abrir a tela de status
 com TP acima de 2,1 bi, comprar pontos pela GUI, reconectar e conferir o salvamento continuam sem
 prova; a igualdade entre o custo mostrado e o cobrado depende da sincronização cliente/servidor e não
-foi observada; e a simetria do AM2 só está provada no nível de artefato (mesmo SHA nos dois lados),
-não no runtime. Não é **REPROVADO**: não há defeito conhecido em aberto no que foi alterado.
+foi observada. A simetria do AM2 foi fechada em runtime em 2026-12-05 (servidor e cliente
+transformam `S1DPacketEntityEffect` com o mesmo JAR, jogador conectado e efeito aplicado por RCON),
+embora com o conjunto de 19 mods do par de homologação, não com o modpack completo. Não é
+**REPROVADO**: não há defeito conhecido em aberto no que foi alterado.

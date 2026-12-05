@@ -11,6 +11,7 @@ BIGTP_REBUILD/build/
 # ---------- instancias de cliente/servidor de teste, mundos e logs ----------
 /nntdarkmp_copy/
 /nntdarkmp_testD/
+/nntdarkmp_am2rt/
 /nntTEST/
 /saves/
 /logs/

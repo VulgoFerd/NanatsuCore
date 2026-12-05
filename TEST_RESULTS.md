@@ -166,7 +166,7 @@ Não são falhas do projeto; são limites do ambiente. Nenhum deles é apresenta
 | N1 | Multiplayer com 3–20 jogadores (TPS, MSPT, GC, RAM) | fora do escopo desta rodada por instrução; a máquina já não sustenta 3 clientes (2,26 GB livres com servidor + 2 clientes) |
 | N2 | Sessão longa (> 30 min) com os JARs desta rodada | não executada |
 | N3 | In-game com um jogador usando os JARs desta rodada | **parcialmente executada depois deste quadro** — servidor + login + HUD não lida por falta de entrada permitida; ver §9 |
-| N4 | Aplicação real de efeito de poção com AM2 e cliente conectado | sem display para LWJGL nesta sessão |
+| N4 | Aplicação real de efeito de poção com AM2 e cliente conectado | **executado em 2026-12-05** em servidor dedicado com RCON (ver §10.6) |
 | N5 | Migração de playerdata real | a ferramenta existe e é testada; a execução sobre save real não foi feita nesta rodada |
 | N6 | HUD/telas inspecionadas visualmente | não executado |
 | N7 | Cliente antigo contra servidor novo | exigiria montar um cliente stock; o comportamento está descrito a partir do formato do fio |
@@ -543,10 +543,40 @@ SHA-256 da origem conferido antes/depois: **idêntico** (2/2 OK).
 | Comprar 1/10/100/1000 pontos pela GUI e conferir o débito | idem |
 | Conferência visual da HUD/status | idem |
 | Ver em jogo que o custo mostrado é o mesmo que foi descontado | idem; depende da sincronização `PlyrAttrbts` (cliente) × NBT (servidor) |
-| Ver a transformação do AM2 no log do servidor com efeito aplicado | exige jogador com efeito |
+| ~~Ver a transformação do AM2 no log do servidor~~ | **executado em 2026-12-05** — ver §10.6 |
 | Login/logout/reconexão/salvamento em jogo | exige sessão |
 
 Nenhum desses itens é declarado aprovado por ausência de teste.
+
+### 10.6 AM2 em runtime — efeito de poção e linha de transformação (2026-12-05)
+
+Servidor dedicado novo (`AUDITORIA_DBC/AM2_RUNTIME_Server`): Forge 1.7.10-10.13.4.1614,
+`online-mode=false`, 19 mods — AM2 `be425660…`, CustomNPCs, AnimationAPI, unimixins, scala e os três
+JARs revisados (JRMCore `ba14cbf6…`, NPCDBC `ad395c04…`, DBC `3fdbf8c5…`). Cliente 1.7.10 com o
+mesmo AM2 e os mesmos três JARs, conectando em `127.0.0.1:25566`. Console fechado para comandos por
+stdin (o servidor não consumia a entrada); os comandos foram enviados por **RCON** (porta 25575).
+
+| # | Ação | Resultado | Evidência |
+|---|---|---|---|
+| 1 | subir o servidor com AM2 | **PASS** | `Done (4,350s)`; `Starting Minecraft server on *:25566`; `RCON running on 0.0.0.0:25575` |
+| 2 | carregar a classe no servidor | **PASS** | `fml-server-latest.log:1513` — `[ArsMagica2/]: Core: Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect,  (obfuscated)` (01:37:25), antes de qualquer jogador |
+| 3 | conectar o jogador | **PASS** | `TestPlayer[/127.0.0.1:…] logged in with entity id 720` (01:42:48); na conexão o AM2 transforma também `S1EPacketRemoveEntityEffect` (01:42:46) e `NetHandlerPlayServer` (01:42:48) |
+| 4 | aplicar efeito de poção | **PASS** | RCON: `Given Speed (ID 1) * 3 to TestPlayer for 60 seconds` (01:45:11); `list` → `There are 1/20 players online:TestPlayer`; `Took all effects from TestPlayer` |
+| 5 | a linha aparece de novo ao aplicar o efeito? | **NÃO** | nenhuma linha nova para `S1DPacketEntityEffect` — a classe já estava transformada desde a carga do mod |
+| 6 | mesmo par no cliente | **PASS** | `client-2026-12-05.log:1826` — mesma linha (02:41:39), no mesmo arquivo AM2 |
+
+Conclusões:
+
+- O AM2 **funciona em runtime** neste par: o servidor dedicado transforma `S1DPacketEntityEffect`
+  com os JARs revisados carregados e um jogador conectado recebendo efeito.
+- A linha não depende do efeito: ela sai no **carregamento da classe**, que o AM2 provoca na própria
+  inicialização. A explicação anterior ("faltava a linha porque nenhum efeito foi enviado") está
+  errada e foi corrigida.
+- Fora de escopo: modpack completo de 34 mods (o par testado tem 19 no servidor e o conjunto de
+  homologação no cliente).
+
+Logs preservados localmente em `AUDITORIA_DBC/AM2_RUNTIME_Server/logs/` (pasta ignorada pelo git):
+`fml-server-latest.log` e `client-2026-12-05.log`.
 
 ---
 (atualizado 2026-12-05)

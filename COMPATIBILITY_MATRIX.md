@@ -122,6 +122,28 @@ A conclusão anterior deste projeto ("B4 resolvido, linha confirmada no servidor
 foi corrigida na rodada 2. A conclusão oposta — "o servidor comprovadamente não transforma" — também
 não é sustentada: nenhum dos dois logs prova o estado da transformação no servidor.
 
+#### 4.3.1 Runtime medido em 2026-12-05 (checagem fechada)
+
+Ambiente: servidor dedicado novo `AUDITORIA_DBC/AM2_RUNTIME_Server` (Forge 1.7.10-10.13.4.1614,
+`online-mode=false`, 19 mods: AM2 `be425660…`, CustomNPCs, AnimationAPI, unimixins e os três JARs
+revisados — JRMCore `ba14cbf6…`, NPCDBC `ad395c04…`, DBC `3fdbf8c5…`) e cliente 1.7.10 com o mesmo
+AM2 e os mesmos três JARs. Logs preservados em `AUDITORIA_DBC/AM2_RUNTIME_Server/logs/`
+(`fml-server-latest.log`, `client-2026-12-05.log`).
+
+| Evento | Log | Linha |
+|---|---|---|
+| Carga do AM2 no servidor | `fml-server-latest.log:1513` | `Core: Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect, (obfuscated)` (01:37:25) |
+| Mesma classe no cliente | `client-2026-12-05.log:1826` | `Core: Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect, (obfuscated)` (02:41:39) |
+| Jogador conectado | `fml-server-latest.log` | `TestPlayer joined the game` (01:42:48); na conexão o AM2 também transforma `S1EPacketRemoveEntityEffect` (01:42:46) e `NetHandlerPlayServer` (01:42:48) |
+| Efeito aplicado | `latest.log:22` | `[Rcon: Given Speed (ID 1) * 3 to TestPlayer for 60 seconds]` (01:45:11), seguido de `[Rcon: Took all effects from TestPlayer]` |
+
+**Correção importante:** a linha **não** é emitida quando o efeito é enviado. `S1DPacketEntityEffect`
+é transformada no **carregamento da classe**, e o próprio AM2 carrega essa classe na inicialização
+(pós-init, registro de pacotes) — por isso a linha aparece no servidor **antes** de qualquer jogador
+entrar e o `effect` aplicado depois **não** gerou linha nova. A explicação antiga ("falta a linha
+porque nenhum efeito foi enviado") está errada; o que faltava era um log de servidor desta build
+com o AM2 carregado, e não um efeito.
+
 ### 4.4 Divergência mais provável entre cliente e servidor
 
 O crash de 2026-12-03 (cliente lendo 4 bytes onde o servidor gravou 1) é a assinatura exata de um
@@ -146,18 +168,22 @@ artefato é idêntico e nenhum arquivo `*dragonapi*` existe em `mods/`, os guard
 aplica a este par. (O `am25_nocofh.jar`, SHA `e68c59ad…`, coremod `MysteriumPatchesF`, é outro
 artefato, de outra instância.)
 
-Continua **NÃO VERIFICADO no runtime**: falta ver a linha de transformação no log do servidor com um
-efeito aplicado. As checagens que faltam:
+**Checagens (2026-12-05):**
 
-1. **Mesmo AM2 nos dois lados:** comparar o SHA-256 do JAR AM2 em `mods/` do cliente e do servidor.
-   Diferente → é a causa; igualar os arquivos.
-2. **Servidor carregou a classe:** com um efeito de poção aplicado em um jogador conectado, o log do
-   servidor precisa conter
-   `Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect`.
-3. **Sem transformação parcial:** conferir que a linha aparece **ou** nos dois lados **ou** em
-   nenhum. Um lado só é incompatível por definição.
+1. **Mesmo AM2 nos dois lados — PASSOU.** SHA-256 `be425660…` no cliente e no servidor.
+2. **Servidor carregou a classe — PASSOU.** Servidor dedicado, jogador conectado, efeito de poção
+aplicado (`Given Speed (ID 1) * 3 to TestPlayer for 60 seconds`) e a linha
+`Core: Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect` presente no log
+do servidor (01:37:25, §4.3.1). O efeito não é o gatilho: a classe já havia sido transformada na
+carga do mod.
+3. **Sem transformação parcial — PASSOU.** A mesma linha aparece nos dois logs do mesmo par
+(servidor 01:37:25, cliente 02:41:39), com o mesmo artefato AM2.
 
-Até as três passarem, o modpack não deve ser liberado com AM2.
+Ressalva de escopo: o par testado usa 19 mods no servidor e o conjunto de homologação no cliente
+(AM2 + CustomNPCs + AnimationAPI + unimixins + os três JARs revisados + JBRA no lado cliente), **não**
+o modpack completo de 34 mods. Nada no patch set toca `S1DPacketEntityEffect` (0 referências nos três
+JARs), então o resultado se estende por construção; ainda assim, um teste com o modpack inteiro
+continua não executado.
 
 ---
 
