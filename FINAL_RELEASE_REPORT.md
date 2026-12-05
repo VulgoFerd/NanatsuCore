@@ -57,10 +57,23 @@ resultado é a soma exata (ex.: 1000 pontos a partir de 135000 = 677.495.000 na 
 | Tela calcula o custo | `JRMCoreH.PlyrAttrbts` + `mcu` (JRMCoreGuiScreen) / `upgradeCounter` (StatSheetGui) → `TpAccess.attrCstLong:([II)J` → `numSep` / `append(J)` |
 | Clique envia o modo | `Upg((byte)(atributo + modo*6))` — `JRMCoreGuiScreen:9799`, `StatSheetGui:156` |
 | Servidor deriva o modo | `bipush 6; idiv; istore 16` — `handleUpgrade:305-308` |
-| Servidor calcula o custo | `310: aload 6` (attrs) `312: iload 16` (modo) `314: attrCstLong` → `318: affordUpgrade` → `402-407: spendAttrUpgrade(player, attrs, modo)` (recalcula com a mesma função) |
+| Servidor calcula o custo | `310: aload 6` (attrs) `312: iload 16` (modo) `314: invokestatic TpAccess.attrCstLong:([II)J` |
+| Servidor autoriza | `317: aload_2` (player) `318: affordUpgrade:(JL...;)Z` |
+| Servidor cobra | `402: aload_2` `403: aload 6` `405: iload 16` `407: invokestatic TpAccess.spendAttrUpgrade:(L...;[II)V` |
 
-Fórmula, função e **modo** coincidem; o array não: a tela usa o espelho do cliente e o servidor o NBT.
-Portanto a igualdade numérica depende de o cliente estar sincronizado e **não foi verificada em jogo**
+Bytecode de `TpAccess` no JAR final (o mesmo ponto de cálculo nos dois lados):
+
+```text
+attrCstLong(int[], int):            invokestatic  AttributeCost.total:([II)J
+spendAttrUpgrade(EntityPlayer,[I,I): invokestatic AttributeCost.total:([II)J
+```
+
+`handleUpgrade` tem **uma** referência a custo (`attrCstLong` em 314) e **uma** cobrança (407); não
+sobrou `attrCst([II)I` nessa classe. Logo a cobrança usa a mesma função de 64 bits da tela, com o
+mesmo modo e a mesma fórmula. O que **não** é o mesmo é o array de entrada: a tela usa
+`JRMCoreH.PlyrAttrbts` (espelho do cliente), o servidor usa `JGPlayerMP.getAttributes()` (NBT).
+Para o mesmo array os dois números são idênticos por construção (uma única implementação, provada em
+`AttributeCostTests`); em jogo a igualdade depende da sincronização, não verificada
 (`REMAINING_RISKS.md` R19).
 
 ## C. JRMCoreH.round()
@@ -103,8 +116,10 @@ public static double round(double, int, int);
 - **Valores inválidos:** `TpIngress` recusa `<= 0` e limita a 2e9 por evento (`getMaxTP`); toda
   recusa/limite é logada.
 - **Replay:** **não há proteção contra replay, e o limite por evento não é uma.** O pacote de
-  estatísticas é servidor→cliente, então não existe replay perigoso nele. O único caminho
-  cliente→servidor que credita TP é `handleData` (tipo 80): o valor nasce de `JRMCoreConfig.ssc`
+  estatísticas é servidor→cliente, então não existe replay perigoso nele. O único caminho com ganho
+  aditivo explícito (`TpAccess.gainCompat`, uma única chamada em `handleData:1000`) é `handleData`
+  (tipo 80); os outros métodos (`handleChar`, `handleQuad`, `handleStats3`, `handleUpgrade`) usam
+  `setCompat`, cujo valor é calculado no servidor: o valor nasce de `JRMCoreConfig.ssc`
   (servidor) e a autorização de uso vem da contagem devolvida pelo serviço HTTP configurado em
   `ssurl`/`ssc` (`getUrlContents` em `handleData:509`, guarda `local10 - local17 < 0` em
   `handleData:796`). Com `ssc`/`ssurl` vazios o caminho é inerte. Um cliente modificado que repita a
@@ -118,7 +133,7 @@ public static double round(double, int, int);
 
 | Teste | Resultado |
 |---|---|
-| Suíte offline (85 casos distintos, `-Xverify:all`) | **APROVADO** |
+| Suíte offline (85 casos distintos, `-Xverify:all`) + 1 caso isolado do log + 6 verificações do probe de `round` | **APROVADO** |
 | `AttributeCostTests` (4 casos comparativos) | **APROVADO** |
 | `RoundCrashFixTest` (3 casos de equivalência) | **APROVADO** |
 | `RoundBytecodeTest` no JAR gerado (5 valores + 1 no original) | **APROVADO** |

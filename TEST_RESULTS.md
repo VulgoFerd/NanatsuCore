@@ -447,12 +447,19 @@ PASS stock: round(+Inf) throws java.lang.NumberFormatException
 === round bytecode: OK ===
 ```
 
+Contagem exata do build: **85** casos na suíte principal (`^  PASS` em `logs/unit-tests.log`), **1**
+no `DisabledLogTest` (JVM separada) e **6** verificações no `RoundBytecodeTest` — 92 verificações em
+3 etapas. Verificador: 49/11/11.
+
 Casos novos (7): 3 de `SafeRound` (não finitos; equivalência exata com `BigDecimal(String)` para
 double e float em 5 escalas × 8 modos), 4 de custo de atributo (equivalência com a fórmula original
 em 11 conjuntos de atributos × modos 0–4; ×1000 acima do teto `int`; soma grande; guardas
 originais). O verificador ganhou 1 checagem por classe de HUD ("custo formatado em `long`"), o que
-leva 46→49 no JRMCore e 10→11 em NPCDBC e DBC. Casos removidos: os 5 que testavam o **stub** de `round` — substituídos pelos testes
-acima, que rodam sobre o bytecode do JAR gerado.
+leva 46→49 no JRMCore e 10→11 em NPCDBC e DBC.
+
+Casos removidos: as **7** entradas de `round` que existiam (todas sobre o **stub**; eram 3
+comportamentos, alguns repetidos). Entraram 7: 3 de `SafeRound` + 4 de custo. Por isso o total fica
+em **85** (78 casos que não eram de `round` + 7), e não em 78 + 7 − 5.
 
 ### 10.2 Bytecode efetivamente distribuído
 
@@ -475,7 +482,20 @@ public static int attrCst(int[], int);
 
 // custo impresso (StatSheetGui) — 1 sítio
 1007:  invokestatic bigtp/core/TpAccess.attrCstLong:([II)J    ; numSep
+
+// cobrança do upgrade (JRMCorePacHanS.handleUpgrade) — mesma função
+310: aload 6 (attrs) ; 312: iload 16 (modo)
+314: invokestatic bigtp/core/TpAccess.attrCstLong:([II)J
+318: invokestatic bigtp/core/TpAccess.affordUpgrade:(JLnet/minecraft/entity/player/EntityPlayer;)Z
+407: invokestatic bigtp/core/TpAccess.spendAttrUpgrade:(Lnet/minecraft/entity/player/EntityPlayer;[II)V
+
+// bigtp/core/TpAccess (JAR final)
+attrCstLong(int[], int):            invokestatic AttributeCost.total:([II)J
+spendAttrUpgrade(EntityPlayer,[I,I): invokestatic AttributeCost.total:([II)J
 ```
+
+`handleUpgrade` tem uma única referência a custo e uma única cobrança; não resta `attrCst([II)I`
+nessa classe. O array de entrada difere (cliente × NBT), o que está registrado em R19.
 
 `0` referências a `S1DPacketEntityEffect` nos três JARs (reconferido nesta build).
 

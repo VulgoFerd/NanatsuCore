@@ -376,6 +376,21 @@ Resultado no JAR final: `JRMCoreGuiScreen` tem 3 chamadas `attrCstLong` (33446, 
 `StatSheetGui`) guardam o valor em `int` apenas para lógica (estado de botão e comparação de saldo) e
 **não imprimem nada**.
 
+**Cobrança (verificada no JAR final):** `handleUpgrade` tem uma única referência a custo e uma única
+cobrança de TP:
+
+```text
+310: aload 6 (JGPlayerMP.getAttributes) ; 312: iload 16 (b/6)
+314: invokestatic TpAccess.attrCstLong:([II)J
+318: invokestatic TpAccess.affordUpgrade:(JL...;)Z
+402: aload_2 ; 403: aload 6 ; 405: iload 16
+407: invokestatic TpAccess.spendAttrUpgrade:(L...;[II)V
+```
+
+e, em `bigtp/core/TpAccess`, `attrCstLong` (tela/guarda) e `spendAttrUpgrade` (débito) chamam a
+mesma `AttributeCost.total:([II)J` — um único ponto de cálculo. Não sobrou `attrCst([II)I` em
+`JRMCorePacHanS`.
+
 **Limite honesto (não é igualdade provada em jogo):** o custo sai da mesma função e do mesmo modo dos
 dois lados — o clique envia `b = atributo + modo*6`, `handleUpgrade` calcula `mode = b / 6`, e a tela
 formata com `attrCstLong(PlyrAttrbts, modo)`. O que **difere na origem** é o array: a tela usa o
