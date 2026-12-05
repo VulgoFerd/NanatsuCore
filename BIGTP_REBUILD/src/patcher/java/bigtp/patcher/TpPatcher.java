@@ -2077,12 +2077,19 @@ public final class TpPatcher implements Opcodes {
     /**
      * Switches the printed attribute-upgrade cost from the saturated int to the exact 64-bit value.
      *
-     * <p>Each formatting site has the shape
-     * {@code INVOKESTATIC JRMCoreH.attrCst:([II)I; I2L; INVOKESTATIC JRMCoreH.numSep:(J)}.
-     * Replacing the call with {@code TpAccess.attrCstLong:([II)J} and dropping the widening keeps
-     * the stack type at {@code numSep} unchanged, so the printed cost is the same number that
-     * {@code handleUpgrade} charges. Sites that keep the value as an {@code int} (button state,
-     * plain {@code append(int)}) are left alone: they cannot carry a 64-bit number.
+     * <p>Two shapes exist and both print the number to the player:
+     *
+     * <ul>
+     *   <li>{@code attrCst:([II)I; I2L; numSep:(J)} — the call becomes {@code attrCstLong:([II)J}
+     *       and the widening is dropped;</li>
+     *   <li>{@code attrCst:([II)I; StringBuilder.append:(I)} — the call becomes
+     *       {@code attrCstLong:([II)J} and the append descriptor becomes {@code (J)}.</li>
+     * </ul>
+     *
+     * <p>In both cases the stack type at the formatting call is {@code long} before and after, so
+     * no stack map frame changes. Sites that store the cost in an {@code int} (button state and the
+     * affordability comparison) are left alone on purpose: they compare against the int mirror and
+     * cannot carry 64 bits.
      */
     private int retargetCostReads(ClassNode cn) {
         int sites = 0;
@@ -2100,26 +2107,39 @@ public final class TpPatcher implements Opcodes {
                         || !"([II)I".equals(m.desc)) {
                     continue;
                 }
-                AbstractInsnNode widen = nextRealBeforeFrame(n);
-                if (widen == null || widen.getOpcode() != I2L) {
+                AbstractInsnNode next = nextRealBeforeFrame(n);
+                if (next == null) {
                     continue;
                 }
-                AbstractInsnNode call = nextRealBeforeFrame(widen);
-                if (!(call instanceof MethodInsnNode)) {
-                    continue;
+                if (next.getOpcode() == I2L) {
+                    AbstractInsnNode call = nextRealBeforeFrame(next);
+                    if (!(call instanceof MethodInsnNode)) {
+                        continue;
+                    }
+                    MethodInsnNode fmt = (MethodInsnNode) call;
+                    if (!"JinRyuu/JRMCore/JRMCoreH".equals(fmt.owner) || !"numSep".equals(fmt.name)) {
+                        continue;
+                    }
+                    pairs.add(new AbstractInsnNode[] {n, next, fmt});
+                } else if (next instanceof MethodInsnNode) {
+                    MethodInsnNode fmt = (MethodInsnNode) next;
+                    if (!"java/lang/StringBuilder".equals(fmt.owner) || !"append".equals(fmt.name)
+                            || !"(I)Ljava/lang/StringBuilder;".equals(fmt.desc)) {
+                        continue;
+                    }
+                    pairs.add(new AbstractInsnNode[] {n, null, fmt});
                 }
-                MethodInsnNode fmt = (MethodInsnNode) call;
-                if (!"JinRyuu/JRMCore/JRMCoreH".equals(fmt.owner) || !"numSep".equals(fmt.name)) {
-                    continue;
-                }
-                pairs.add(new AbstractInsnNode[] {n, widen});
             }
             for (AbstractInsnNode[] pair : pairs) {
                 MethodInsnNode cost = (MethodInsnNode) pair[0];
                 cost.owner = ACCESS;
                 cost.name = "attrCstLong";
                 cost.desc = "([II)J";
-                mn.instructions.remove(pair[1]);
+                if (pair[1] != null) {
+                    mn.instructions.remove(pair[1]);
+                } else {
+                    ((MethodInsnNode) pair[2]).desc = "(J)Ljava/lang/StringBuilder;";
+                }
                 sites++;
             }
         }

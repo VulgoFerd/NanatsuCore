@@ -373,9 +373,58 @@ public final class TpVerifier implements Opcodes {
             int longs = longDisplayReads(cn);
             check("HUD " + simpleName(name) + " reads curTPLong", legacy == 0 && longs > 0,
                     longs + " long read(s), " + legacy + " int widening(s)");
+            int intCosts = intFormattedCosts(cn);
+            check("HUD " + simpleName(name) + " formats upgrade cost as long", intCosts == 0,
+                    intCosts + " cost site(s) still formatted as int");
         }
         check("HUD classes located in this jar", seen > 0,
                 seen + " of " + TpPatcher.DISPLAY_CLASSES.length + " known");
+    }
+
+    /**
+     * Counts cost sites that still print the saturated int: {@code attrCst:([II)I} followed by
+     * {@code numSep} (through an {@code I2L}) or by {@code StringBuilder.append(int)}.
+     */
+    private static int intFormattedCosts(ClassNode cn) {
+        int n = 0;
+        for (MethodNode mn : cn.methods) {
+            if (mn.instructions == null) {
+                continue;
+            }
+            AbstractInsnNode[] insns = mn.instructions.toArray();
+            for (int i = 0; i < insns.length; i++) {
+                if (!(insns[i] instanceof MethodInsnNode)) {
+                    continue;
+                }
+                MethodInsnNode m = (MethodInsnNode) insns[i];
+                if (!"JinRyuu/JRMCore/JRMCoreH".equals(m.owner) || !"attrCst".equals(m.name)
+                        || !"([II)I".equals(m.desc)) {
+                    continue;
+                }
+                int j = i + 1;
+                while (j < insns.length && insns[j].getOpcode() < 0) {
+                    j++;
+                }
+                if (j < insns.length && insns[j].getOpcode() == I2L) {
+                    j++;
+                    while (j < insns.length && insns[j].getOpcode() < 0) {
+                        j++;
+                    }
+                }
+                if (j < insns.length && insns[j] instanceof MethodInsnNode) {
+                    MethodInsnNode fmt = (MethodInsnNode) insns[j];
+                    boolean prints = ("JinRyuu/JRMCore/JRMCoreH".equals(fmt.owner)
+                            && "numSep".equals(fmt.name))
+                            || ("java/lang/StringBuilder".equals(fmt.owner)
+                            && "append".equals(fmt.name)
+                            && "(I)Ljava/lang/StringBuilder;".equals(fmt.desc));
+                    if (prints) {
+                        n++;
+                    }
+                }
+            }
+        }
+        return n;
     }
 
     /** Counts draw sites that still widen the int mirror for formatting. */
