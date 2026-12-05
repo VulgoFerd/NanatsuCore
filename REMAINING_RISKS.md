@@ -121,14 +121,23 @@ mesmo tempo. Registrar o SHA-256 do JAR AM2 junto com o dos três JARs do BigTP.
 
 ---
 
-### R19 — custo de upgrade em telas que guardam `int` (BAIXO)
+### R19 — custo exibido é 64 bits, mas a origem do array difere entre tela e servidor (MÉDIO)
 
-O custo exibido é 64 bits onde a tela formata por `numSep` (`JRMCoreGuiScreen`, `StatSheetGui`).
-Sítios que guardam o custo em `int` (habilitação de botão, `StringBuilder.append(int)`) continuam
-lendo o espelho saturado em `Integer.MAX_VALUE`. Efeito prático: com TP > 2,147 bi, o botão continua
-habilitado (espelho do saldo e espelho do custo saturam no mesmo valor) e o débito é feito em 64 bits
-pelo `handleUpgrade`; apenas o número em si pode aparecer como 2.147.483.647 nessas telas. Não há
-perda nem desconto errado.
+Estado depois da revisão: **todo** sítio que imprime custo de upgrade usa `attrCstLong` (3 em
+`JRMCoreGuiScreen`, 1 em `StatSheetGui`), e o verificador falha se algum voltar a imprimir o `int`.
+As chamadas `attrCst([II)I` restantes (2 em `JRMCoreGuiScreen`, 1 em `StatSheetGui`) guardam o valor
+em `int` apenas para lógica (estado de botão / comparação com o saldo) e não imprimem nada.
+
+**O que não está provado:** que o número na tela seja exatamente o número descontado, porque a
+entrada não é a mesma. A tela calcula `attrCstLong(JRMCoreH.PlyrAttrbts, modoCliente)`; o servidor
+calcula `attrCstLong(JGPlayerMP.getAttributes(), pacote/6)`. Fórmula, modo e função são iguais — o
+**array** é que vem de lados diferentes (espelho do cliente × NBT do servidor). Se o cliente estiver
+dessincronizado, a tela mostra um custo e o servidor cobra outro. Não há prova in-game de que a
+sincronização esteja correta em todos os caminhos (login, compra, reconexão).
+
+Efeito secundário: com TP > 2,147 bi e custo > 2,147 bi, a comparação de saldo do botão usa o
+espelho saturado (2.147.483.647 ≥ 2.147.483.647), então o botão fica habilitado; o débito real é
+feito em 64 bits pelo `handleUpgrade`. Não há perda nem desconto errado.
 
 ### R20 — nenhuma validação in-game desta build (MÉDIO)
 

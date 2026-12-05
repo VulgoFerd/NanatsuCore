@@ -14,7 +14,7 @@ estrutural, migração em cópia de playerdata. **Sem sessão in-game nesta roda
 |---|---|---|---|
 | `src/main/java/bigtp/core/AttributeCost.java` | `AttributeCost.total` | Custo de atributo usava `perPoint × atributos positivos`, sem relação com a economia do JRMCore | Reconstrói `attributeCostAboveLimit` + `attrCst(int,int)` + `attrCst(int)` do bytecode original e soma em `long` |
 | `src/main/java/bigtp/core/SafeRound.java` (novo) | `round(double,int,int)`, `round(float,int,int)` | `BigDecimal(Double.toString(v))` lança `NumberFormatException` para `Infinity`/`NaN` | Mesmo caminho do original para valores finitos; devolve intacto o que não tem representação arredondável |
-| `src/patcher/java/bigtp/patcher/TpPatcher.java` | `patchRoundMethods`, `retargetCostReads` | O "fix" anterior existia só no stub/teste; nada mudava no JAR | Reescreve o corpo real de `JRMCoreH.round(DII)D`/`(FII)F` e troca o custo formatado para 64 bits |
+| `src/patcher/java/bigtp/patcher/TpPatcher.java` | `patchRoundMethods`, `retargetCostReads` | O "fix" anterior existia só no stub/teste; nada mudava no JAR; e 2 sítios de custo impresso ainda usavam `append(int)` | Reescreve o corpo real de `JRMCoreH.round(DII)D`/`(FII)F` e converte os 4 sítios de impressão de custo (`numSep` e `append`) para `attrCstLong` |
 | `src/patcher/java/bigtp/patcher/TpVerifier.java` | 4 checagens novas | Verificador não olhava `round` | Falha o build se o patch não estiver no bytecode |
 | `src/stubs/java/JinRyuu/JRMCore/JRMCoreH.java` | `round`, `checkLimit` | Stub simulava uma correção que não existia no produto | Deixa de fingir; testes passaram a rodar sobre o JAR real |
 | `tests/java/bigtp/tests/{AttributeCostTests,RoundBytecodeTest}.java` | — | Cobertura | Testes comparativos e execução do bytecode distribuído |
@@ -50,6 +50,19 @@ resultado é a soma exata (ex.: 1000 pontos a partir de 135000 = 677.495.000 na 
 
 **Testes:** 4 casos em `AttributeCostTests` — **APROVADO**.
 
+**Custo exibido × custo descontado (verificação pedida, no bytecode):**
+
+| Etapa | Bytecode |
+|---|---|
+| Tela calcula o custo | `JRMCoreH.PlyrAttrbts` + `mcu` (JRMCoreGuiScreen) / `upgradeCounter` (StatSheetGui) → `TpAccess.attrCstLong:([II)J` → `numSep` / `append(J)` |
+| Clique envia o modo | `Upg((byte)(atributo + modo*6))` — `JRMCoreGuiScreen:9799`, `StatSheetGui:156` |
+| Servidor deriva o modo | `bipush 6; idiv; istore 16` — `handleUpgrade:305-308` |
+| Servidor calcula o custo | `JGPlayerMP.getAttributes()` + `ILOAD 16` → `TpAccess.attrCstLong` → `affordUpgrade` → `spendAttrUpgrade` (recalcula com a mesma função) |
+
+Fórmula, função e **modo** coincidem; o array não: a tela usa o espelho do cliente e o servidor o NBT.
+Portanto a igualdade numérica depende de o cliente estar sincronizado e **não foi verificada em jogo**
+(`REMAINING_RISKS.md` R19).
+
 ## C. JRMCoreH.round()
 
 - **Situação original:** `new BigDecimal(Double.toString(v)).setScale(s,m).doubleValue()`.
@@ -78,7 +91,7 @@ public static double round(double, int, int);
 | Componente | Estado | Base |
 |---|---|---|
 | Dragon Block C 1.4.85 | **Comprovado (offline)** | 0 referências a chave de TP; só a leitura de exibição muda; verificador 10/10 |
-| JRMCore 1.3.51 | **Comprovado (offline)** | 7 classes com a chave, todas no patch set; verificador 46/46; bytecode de `round` e custo inspecionado |
+| JRMCore 1.3.51 | **Comprovado (offline)** | 7 classes com a chave, todas no patch set; verificador 49/49; bytecode de `round` e dos 4 sítios de custo inspecionado |
 | NPCDBC 1.2.1-hotfix1 | **Comprovado com ressalva** | escrita redirecionada para o shim; `DBCData.TP` continua `int` (espelho saturado) |
 | Ars Magica 2 | **Presumido com base forte, não provado em runtime** | mesmo JAR (SHA `be425660…`) nos dois lados, mesmo coremod `AM2PreloaderContainer` → `BytecodeTransformers`; guardas avaliam igual. Falta ver a linha de transformação no log do servidor com efeito aplicado |
 | CustomNPCs 1.11.1 | Parcial | `setTP` de script inerte (documentado) |
@@ -105,16 +118,17 @@ public static double round(double, int, int);
 
 | Teste | Resultado |
 |---|---|
-| Suíte offline (85 casos, `-Xverify:all`) | **APROVADO** |
+| Suíte offline (85 casos distintos, `-Xverify:all`) | **APROVADO** |
 | `AttributeCostTests` (4 casos comparativos) | **APROVADO** |
 | `RoundCrashFixTest` (3 casos de equivalência) | **APROVADO** |
 | `RoundBytecodeTest` no JAR gerado (5 valores + 1 no original) | **APROVADO** |
-| Verificador estrutural 46/10/10 | **APROVADO** |
+| Verificador estrutural 49/11/11 | **APROVADO** |
 | Migração em cópia (2 arquivos, `4294970330` preservado, origem intacta) | **APROVADO** |
 | Build limpo + hashes | **APROVADO** |
 | Abrir tela de status com TP > 2,1 bi sem crash | **NÃO EXECUTADO** (sem cliente) |
 | Compra 1/10/100/1000 pela GUI e débito | **NÃO EXECUTADO** |
 | Conferência visual da HUD | **NÃO EXECUTADO** |
+| Custo mostrado = custo descontado em jogo | **NÃO EXECUTADO** (no bytecode a fórmula e o modo são os mesmos; o array vem de lados diferentes) |
 | Login/logout/reconexão/salvamento em jogo | **NÃO EXECUTADO** |
 | Transformação AM2 no log do servidor com efeito | **NÃO EXECUTADO** |
 | Teste de carga multiplayer | **NÃO APLICÁVEL** (fora de escopo por instrução) |
@@ -125,7 +139,7 @@ Gerados em `BIGTP_REBUILD/dist/`:
 
 | Arquivo | Bytes | SHA-256 |
 |---|---:|---|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.582.816 | `a12bb390c923e7d7bf41cb46823c5f0c3a5cf442357470ff78b3548a84eddbf6` |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.582.829 | `7d6067e7d0f0a722036e11d0f22e9f123ea3ec04f9a2afb69beb2e8d08df5775` |
 | `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.160.192 | `6159bb24e308095ebca816dccf4b59022c4d80d99ff9609ded7498b44eccb402` |
 | `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | 15.177.093 | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` |
 
@@ -139,10 +153,12 @@ referencia o runtime (só a leitura de exibição). Nenhum JAR de instância foi
 O que está comprovado: a fórmula de custo voltou a ser a do JRMCore (teste comparativo contra
 transcrição do bytecode), o `round` distribuído é o corrigido (bytecode do JAR gerado + execução
 real do método + o JAR original comprovadamente falhando), o custo exibido e o descontado usam a
-mesma função de 64 bits, a persistência/migração continua íntegra e o conjunto de JARs é consistente
+mesma função, o mesmo modo e a mesma fórmula de 64 bits (a origem do array difere — ver R19), a
+persistência/migração continua íntegra e o conjunto de JARs é consistente
 e verificável.
 
 O que impede o carimbo "APROVADO": **nada desta build rodou dentro do jogo**. Abrir a tela de status
 com TP acima de 2,1 bi, comprar pontos pela GUI, reconectar e conferir o salvamento continuam sem
-prova, e a simetria do AM2 só está provada no nível de artefato (mesmo SHA nos dois lados), não no
-runtime. Não é **REPROVADO**: não há defeito conhecido em aberto no que foi alterado.
+prova; a igualdade entre o custo mostrado e o cobrado depende da sincronização cliente/servidor e não
+foi observada; e a simetria do AM2 só está provada no nível de artefato (mesmo SHA nos dois lados),
+não no runtime. Não é **REPROVADO**: não há defeito conhecido em aberto no que foi alterado.

@@ -350,19 +350,38 @@ public static double round(double, int, int);
    6: dreturn
 ```
 
-`TpVerifier` (46 checagens no JRMCore) confirma que os dois métodos chamam `SafeRound`, que não
+`TpVerifier` (49 checagens no JRMCore) confirma que os dois métodos chamam `SafeRound`, que não
 sobrou `BigDecimal.<init>(String)`/`Double.toString` neles e que `SafeRound.class` está no JAR.
 `RoundBytecodeTest` extrai o método **do JAR gerado**, carrega num classloader isolado e verifica
 `+Inf → +Inf`, `NaN → NaN`, `1234.567 → 1234.57`, `1.0E7 → 1.0E7`, `4294970330 → 4294970330`; no JAR
 original o mesmo método lança `NumberFormatException` para `+Inf`.
 
-### 8.3 C11 — custo exibido em 64 bits onde a tela formata por `numSep`
+### 8.3 C11 — custo exibido em 64 bits
 
-Os sítios `INVOKESTATIC JRMCoreH.attrCst:([II)I; I2L; numSep(J)` em `JRMCoreGuiScreen` e
-`StatSheetGui` passam a chamar `TpAccess.attrCstLong:([II)J` sem o alargamento (mesmo tipo na pilha,
-frames preservados). Assim o número impresso é o mesmo que `handleUpgrade` desconta. Sítios que
-guardam o custo num `int` (estado de botão, `append(int)`) continuam no espelho saturado —
-documentado em `REMAINING_RISKS.md` R19.
+Havia **dois formatos** de impressão do custo no bytecode, e ambos aparecem para o jogador:
+
+```text
+A) attrCst:([II)I ; I2L ; numSep:(J)            (JRMCoreGuiScreen 33446, StatSheetGui 1008)
+B) attrCst:([II)I ; StringBuilder.append:(I)    (JRMCoreGuiScreen 37914, 43612)
+```
+
+O primeiro já era convertido; o segundo **continuava mostrando o espelho saturado** quando o custo
+passava de 2.147.483.647. Agora os dois viram `TpAccess.attrCstLong:([II)J`: no formato A o `I2L` é
+removido, no formato B o descriptor do `append` vira `(J)`. O tipo na pilha é `long` antes e depois
+da chamada de formatação, então nenhum frame muda.
+
+Resultado no JAR final: `JRMCoreGuiScreen` tem 3 chamadas `attrCstLong` (33446, 37912, 43607) e
+`StatSheetGui` tem 1 (1007); o verificador falha se sobrar qualquer sítio que imprima o custo via
+`numSep`/`append(int)`. As chamadas `attrCst([II)I` que restam (2 em `JRMCoreGuiScreen`, 1 em
+`StatSheetGui`) guardam o valor em `int` apenas para lógica (estado de botão e comparação de saldo) e
+**não imprimem nada**.
+
+**Limite honesto (não é igualdade provada em jogo):** o custo sai da mesma função e do mesmo modo dos
+dois lados — o clique envia `b = atributo + modo*6`, `handleUpgrade` calcula `mode = b / 6`, e a tela
+formata com `attrCstLong(PlyrAttrbts, modo)`. O que **difere na origem** é o array: a tela usa o
+`JRMCoreH.PlyrAttrbts` (espelho do cliente) e o servidor usa `JGPlayerMP.getAttributes()` lido do NBT.
+Portanto os números coincidem enquanto o cliente estiver sincronizado; isso não foi verificado em
+jogo. Registrado em `REMAINING_RISKS.md` R19.
 
 ### 8.4 Arquivos alterados
 
@@ -371,7 +390,7 @@ documentado em `REMAINING_RISKS.md` R19.
 | `src/main/java/bigtp/core/AttributeCost.java` | reescrito com a fórmula original e soma 64 bits |
 | `src/main/java/bigtp/core/SafeRound.java` | criado |
 | `src/patcher/java/bigtp/patcher/TpPatcher.java` | `patchRoundMethods`, `retargetCostReads` |
-| `src/patcher/java/bigtp/patcher/TpVerifier.java` | 4 checagens de `round` |
+| `src/patcher/java/bigtp/patcher/TpVerifier.java` | 4 checagens de `round` + 1 por classe de HUD (custo formatado em `long`) |
 | `src/stubs/java/JinRyuu/JRMCore/JRMCoreH.java` | `round` deixou de fingir a correção; `checkLimit` |
 | `tests/java/bigtp/tests/AttributeCostTests.java` | criado (4 casos) |
 | `tests/java/bigtp/tests/RoundCrashFixTest.java` | reescrito (3 casos, sem stub) |

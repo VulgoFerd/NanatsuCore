@@ -435,9 +435,9 @@ verde **no nível de logs**.
 
 ```text
 PASSED: 85      FAILED: 0        (suíte offline, com -Xverify:all)
-=== 46 passed, 0 failed ===      (verificador JRMCore — era 42)
-=== 10 passed, 0 failed ===      (verificador NPCDBC)
-=== 10 passed, 0 failed ===      (verificador DBC)
+=== 49 passed, 0 failed ===      (verificador JRMCore — era 42 na rodada 3)
+=== 11 passed, 0 failed ===      (verificador NPCDBC)
+=== 11 passed, 0 failed ===      (verificador DBC)
 PASS patched: round(+Inf,2,4) = Infinity
 PASS patched: round(NaN,1,4) = NaN
 PASS patched: round(1234.567,2,1) = 1234.57
@@ -450,7 +450,8 @@ PASS stock: round(+Inf) throws java.lang.NumberFormatException
 Casos novos (7): 3 de `SafeRound` (não finitos; equivalência exata com `BigDecimal(String)` para
 double e float em 5 escalas × 8 modos), 4 de custo de atributo (equivalência com a fórmula original
 em 11 conjuntos de atributos × modos 0–4; ×1000 acima do teto `int`; soma grande; guardas
-originais). Casos removidos: os 5 que testavam o **stub** de `round` — substituídos pelos testes
+originais). O verificador ganhou 1 checagem por classe de HUD ("custo formatado em `long`"), o que
+leva 46→49 no JRMCore e 10→11 em NPCDBC e DBC. Casos removidos: os 5 que testavam o **stub** de `round` — substituídos pelos testes
 acima, que rodam sobre o bytecode do JAR gerado.
 
 ### 10.2 Bytecode efetivamente distribuído
@@ -466,6 +467,14 @@ public static int attrCst(int[], int);
    2: invokestatic bigtp/core/TpAccess.attrCstLong:([II)J
    5: invokestatic bigtp/core/TpAccess.mirror:(J)I
    8: ireturn
+
+// custo impresso (JRMCoreGuiScreen) — 3 sítios, todos em 64 bits
+33446: invokestatic bigtp/core/TpAccess.attrCstLong:([II)J   ; numSep
+37912: invokestatic bigtp/core/TpAccess.attrCstLong:([II)J   ; StringBuilder.append:(J)
+43607: invokestatic bigtp/core/TpAccess.attrCstLong:([II)J   ; StringBuilder.append:(J)
+
+// custo impresso (StatSheetGui) — 1 sítio
+1007:  invokestatic bigtp/core/TpAccess.attrCstLong:([II)J    ; numSep
 ```
 
 `0` referências a `S1DPacketEntityEffect` nos três JARs (reconferido nesta build).
@@ -488,6 +497,7 @@ SHA-256 da origem conferido antes/depois: **idêntico** (2/2 OK).
 | Abrir a tela de status com TP > 2,1 bi sem crash | exige cliente conectado |
 | Comprar 1/10/100/1000 pontos pela GUI e conferir o débito | idem |
 | Conferência visual da HUD/status | idem |
+| Ver em jogo que o custo mostrado é o mesmo que foi descontado | idem; depende da sincronização `PlyrAttrbts` (cliente) × NBT (servidor) |
 | Ver a transformação do AM2 no log do servidor com efeito aplicado | exige jogador com efeito |
 | Login/logout/reconexão/salvamento em jogo | exige sessão |
 

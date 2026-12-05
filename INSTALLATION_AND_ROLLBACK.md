@@ -4,14 +4,15 @@
 
 | Arquivo | Bytes | SHA-256 |
 |---|---:|---|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.582.816 | `a12bb390c923e7d7bf41cb46823c5f0c3a5cf442357470ff78b3548a84eddbf6` |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.582.829 | `7d6067e7d0f0a722036e11d0f22e9f123ea3ec04f9a2afb69beb2e8d08df5775` |
 | `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.160.192 | `6159bb24e308095ebca816dccf4b59022c4d80d99ff9609ded7498b44eccb402` |
 | `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | 15.177.093 | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` |
 
 Mudanças desta build em relação à de 2026-12-04: `AttributeCost` passou a reproduzir a fórmula
 original do JRMCore (antes calculava `perPoint × atributos positivos`), `JRMCoreH.round` é
-reescrito no bytecode distribuído e o custo exibido nas telas passou a usar 64 bits onde o
-desenhista formata via `numSep`. Dragon Block C não mudou de conteúdo (mesmo SHA).
+reescrito no bytecode distribuído e **todas** as telas que imprimem custo de upgrade passaram a
+usar 64 bits (3 sítios em `JRMCoreGuiScreen`, 1 em `StatSheetGui`). Dragon Block C e NPCDBC não
+mudaram nesta última revisão.
 
 - Cliente e servidor precisam dos **três** JARs, com exatamente estes nomes (nomes do build).
 - **Não** renomeie JAR com prefixo (`aaa_…`): prefixo de nome de arquivo é só ordem alfabética do FML

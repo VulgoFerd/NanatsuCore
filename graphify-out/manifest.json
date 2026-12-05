@@ -302,21 +302,21 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/patcher/java/bigtp/patcher/TpPatcher.java": {
-    "mtime": 1796361471.1607711,
-    "seen": 1796361846.420622,
-    "ast_hash": "edd33e9ce7a83bf043e25f6f1ce751c6",
+    "mtime": 1796440886.745904,
+    "seen": 1796441112.5454743,
+    "ast_hash": "d0650cc3bcf791195a6d2f9eb5eb3417",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/patcher/java/bigtp/patcher/TpVerifier.java": {
-    "mtime": 1796361494.5461175,
-    "seen": 1796361846.4206245,
-    "ast_hash": "28dec4e804dd2a47f58cdf1a8330a5cd",
+    "mtime": 1796440898.848247,
+    "seen": 1796441112.5454779,
+    "ast_hash": "0931f19ab1354fbe41ddda34c4b571e6",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/stubs/java/JinRyuu/JRMCore/JRMCoreH.java": {
-    "mtime": 1795569710.3652127,
-    "seen": 1795571193.0044746,
-    "ast_hash": "deb35639ce35f8b5886874acb7eb736d",
+    "mtime": 1796440090.5086906,
+    "seen": 1796441112.5454824,
+    "ast_hash": "1ddae59d4e93c9ec73bf19f23a87085c",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/stubs/java/net/minecraft/entity/Entity.java": {
@@ -356,9 +356,9 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tests/java/bigtp/tests/TestRunner.java": {
-    "mtime": 1796361497.2473433,
-    "seen": 1796361846.4206605,
-    "ast_hash": "c131ae4bb124a101572a22b03d815c0a",
+    "mtime": 1796440211.4289694,
+    "seen": 1796441112.545604,
+    "ast_hash": "862aea33ef92582e345ae3e24ec0fb99",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tests/java/bigtp/tests/TpAccessTests.java": {
@@ -374,9 +374,9 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tools/build.sh": {
-    "mtime": 1796356785.8611526,
-    "seen": 1796358601.1520765,
-    "ast_hash": "7c7e36484c12e65f49016668f4d55f9f",
+    "mtime": 1796440216.7806597,
+    "seen": 1796441112.545621,
+    "ast_hash": "cd5c1bf689f32422a9f826899c5ef32e",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tools/src/bigtp/scan/OpcodeNames.java": {
@@ -530,9 +530,9 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/main/java/bigtp/core/AttributeCost.java": {
-    "mtime": 1795569683.0616205,
-    "seen": 1795571193.0028665,
-    "ast_hash": "ee9eece14f67508f3640d032b725973a",
+    "mtime": 1796440015.689703,
+    "seen": 1796441112.5454278,
+    "ast_hash": "a067767a5e30ce28199a75fea92756b9",
     "semantic_hash": ""
   },
   "AUDITORIA_FINAL/BIGTP_RELEASE_READINESS_REPORT.md": {
@@ -608,15 +608,15 @@
     "semantic_hash": ""
   },
   "FINAL_PRODUCTION_AUDIT.md": {
-    "mtime": 1796361724.1375427,
-    "seen": 1796361846.4208434,
-    "ast_hash": "0bac3194da185f6f6346783227ba5e42",
+    "mtime": 1796440619.0430717,
+    "seen": 1796441112.5459902,
+    "ast_hash": "3a9dc6bf00f56cdac41610d19c6e51f3",
     "semantic_hash": ""
   },
   "INSTALLATION_AND_ROLLBACK.md": {
-    "mtime": 1796361831.998915,
-    "seen": 1796361846.420851,
-    "ast_hash": "4cd0f6975291bf211e3732786fe3d0be",
+    "mtime": 1796440978.761169,
+    "seen": 1796441112.5460086,
+    "ast_hash": "bcfa5463fd23241746255374cda18fdd",
     "semantic_hash": ""
   },
   "MULTIPLAYER_LOAD_TEST.md": {
@@ -626,9 +626,9 @@
     "semantic_hash": ""
   },
   "REMAINING_RISKS.md": {
-    "mtime": 1796361689.3410423,
-    "seen": 1796361846.4208615,
-    "ast_hash": "c8cffd53affc73b56335105bc8d24f9f",
+    "mtime": 1796441075.2982087,
+    "seen": 1796441112.5460227,
+    "ast_hash": "d41e3f8b24762e593bc00d254564a1be",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/main/java/bigtp/core/Protocol.java": {
@@ -674,27 +674,57 @@
     "semantic_hash": ""
   },
   "COMPATIBILITY_MATRIX.md": {
-    "mtime": 1796361723.1226888,
-    "seen": 1796361846.4208405,
-    "ast_hash": "8b645f834628344d3438b9f4e928b021",
+    "mtime": 1796440584.0216866,
+    "seen": 1796441112.5459785,
+    "ast_hash": "5c822665e0209744a9f10aa9123c7609",
     "semantic_hash": ""
   },
   "TECHNICAL_CHANGES.md": {
-    "mtime": 1796361802.1809287,
-    "seen": 1796361846.4208636,
-    "ast_hash": "b17bad5bade0f9a151e7666fa2a83a37",
+    "mtime": 1796441072.6742015,
+    "seen": 1796441112.5460258,
+    "ast_hash": "42598ae48d1b2be3fe26c0aae5a595c3",
     "semantic_hash": ""
   },
   "TEST_RESULTS.md": {
-    "mtime": 1796364249.590622,
-    "seen": 1796364315.6402597,
-    "ast_hash": "08ca10690900a1eb2f8a15ec54236bbc",
+    "mtime": 1796441081.9904623,
+    "seen": 1796441112.5460289,
+    "ast_hash": "da6d814477cb9b8b5981130e29f2dc75",
     "semantic_hash": ""
   },
   "HOMOLOGATION_SINGLE_PLAYER.md": {
-    "mtime": 1796364279.4152153,
-    "seen": 1796364315.6402383,
-    "ast_hash": "78704f42ecb76d531f43c3cc6f30521b",
+    "mtime": 1796366648.6231022,
+    "seen": 1796441112.546005,
+    "ast_hash": "69ae476ab703bcd221e07e59b191ec1c",
+    "semantic_hash": ""
+  },
+  "BIGTP_REBUILD/src/main/java/bigtp/core/SafeRound.java": {
+    "mtime": 1796440024.7653863,
+    "seen": 1796441112.5454469,
+    "ast_hash": "09f6eb5805577df34cb896ec654cfa97",
+    "semantic_hash": ""
+  },
+  "BIGTP_REBUILD/tests/java/bigtp/tests/AttributeCostTests.java": {
+    "mtime": 1796440249.2034214,
+    "seen": 1796441112.5455637,
+    "ast_hash": "e82628fe4029807a5b1b11e060f741cf",
+    "semantic_hash": ""
+  },
+  "BIGTP_REBUILD/tests/java/bigtp/tests/RoundBytecodeTest.java": {
+    "mtime": 1796440296.1007037,
+    "seen": 1796441112.545597,
+    "ast_hash": "0191196a3e6fb7ea3ba6b036edb150d5",
+    "semantic_hash": ""
+  },
+  "BIGTP_REBUILD/tests/java/bigtp/tests/RoundCrashFixTest.java": {
+    "mtime": 1796440111.552276,
+    "seen": 1796441112.5456004,
+    "ast_hash": "2d77ca377867b60068ce8dd83c9be4e9",
+    "semantic_hash": ""
+  },
+  "FINAL_RELEASE_REPORT.md": {
+    "mtime": 1796441085.7868073,
+    "seen": 1796441112.545995,
+    "ast_hash": "4938d4b78da56e0ce1e59ce8a8bec452",
     "semantic_hash": ""
   }
 }
