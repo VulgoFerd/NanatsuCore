@@ -71,23 +71,23 @@ public final class TestRunner {
         runner.run("log: writes timestamped lines", BigTpLogTests::writesTimestampedLines);
         runner.run("log: rotates at the size limit", BigTpLogTests::rotatesAtTheLimit);
         runner.run("log: creates a missing directory", BigTpLogTests::createsMissingDirectories);
-        runner.run("round: does not throw for huge doubles (stat-sheet crash fix)",
-                RoundCrashFixTest::roundDontThrowForHugeDoubles);
-        runner.run("round: normal double still rounds as expected",
-                RoundCrashFixTest::roundRoundTripForNormalDoubles);
-        runner.run("round: tiny scientific-notation double does not throw (regression)",
-                RoundCrashFixTest::roundNoThrowForTinyScientificNotation);
-        runner.run("round: huge double no longer throws in a stub simulating the patched JRMCoreH.round",
-                RoundCrashFixTest::roundDontThrowForHugeDoubles);
-        runner.run("round: tiny scientific-notation double also survives the stub",
-                RoundCrashFixTest::roundNoThrowForTinyScientificNotation);
+        runner.run("round: non-finite inputs do not throw (stat-sheet crash fix)",
+                RoundCrashFixTest::nonFiniteValuesDoNotThrow);
+        runner.run("round: finite doubles match the stock BigDecimal(String) result",
+                RoundCrashFixTest::finiteValuesMatchTheStockImplementation);
+        runner.run("round: finite floats match the stock BigDecimal(String) result",
+                RoundCrashFixTest::finiteFloatsMatchTheStockImplementation);
+        runner.run("cost: matches the original formula inside the int range",
+                AttributeCostTests::matchesTheOriginalFormulaInsideTheIntRange);
+        runner.run("cost: x1000 above the int ceiling returns the exact sum",
+                AttributeCostTests::returnsTheExactCostAboveTheIntCeiling);
+        runner.run("cost: large totals stay positive and exact",
+                AttributeCostTests::largeTotalsStayPositiveAndExact);
+        runner.run("cost: original guards are preserved",
+                AttributeCostTests::preservesTheOriginalGuards);
         runner.run("log: collapses repeated lines", BigTpLogTests::collapsesRepeatedLines);
         runner.run("log: an unwritable path never throws",
                 BigTpLogTests::survivesAnUnwritablePath);
-        runner.run("round: does not throw for huge doubles (stat-sheet crash fix)",
-                RoundCrashFixTest::roundDontThrowForHugeDoubles);
-        runner.run("round: normal doubles still round as expected",
-                RoundCrashFixTest::roundRoundTripForNormalDoubles);
         runner.run("protocol: the current header is accepted",
                 ProtocolTests::acceptsCurrentVersion);
         runner.run("protocol: a truncated frame is refused",

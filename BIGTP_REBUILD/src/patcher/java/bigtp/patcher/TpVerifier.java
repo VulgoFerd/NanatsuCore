@@ -160,6 +160,17 @@ public final class TpVerifier implements Opcodes {
         check("JRMCoreH has Stats2L", find(h, "Stats2L", "(L" + TpPatcher.PLAYER + ";JIB[I)V") != null,
                 "method");
 
+        MethodNode roundD = find(h, "round", "(DII)D");
+        MethodNode roundF = find(h, "round", "(FII)F");
+        check("round(double,int,int) routes through SafeRound",
+                countCalls(roundD, TpPatcher.ROUND, "round") == 1, "SafeRound.round");
+        check("round(float,int,int) routes through SafeRound",
+                countCalls(roundF, TpPatcher.ROUND, "round") == 1, "SafeRound.round");
+        check("round no longer builds BigDecimal from Double.toString",
+                noBigDecimalString(roundD) && noBigDecimalString(roundF), "BigDecimal(String)");
+        check("SafeRound is packaged", entries.containsKey(TpPatcher.ROUND + ".class"),
+                TpPatcher.ROUND + ".class");
+
         ClassNode pacHanC = node(entries, "JinRyuu/JRMCore/JRMCorePacHanC");
         check("JRMCorePacHanC has handleStats2L",
                 find(pacHanC, "handleStats2L", "(JIB[IL" + TpPatcher.PLAYER + ";)V") != null, "method");
@@ -473,6 +484,30 @@ public final class TpVerifier implements Opcodes {
             }
         }
         return n;
+    }
+
+    /** True when the method does not call {@code BigDecimal.<init>(String)} nor {@code Double.toString}. */
+    private static boolean noBigDecimalString(MethodNode mn) {
+        if (mn == null || mn.instructions == null) {
+            return false;
+        }
+        for (AbstractInsnNode n = mn.instructions.getFirst(); n != null; n = n.getNext()) {
+            if (!(n instanceof MethodInsnNode)) {
+                continue;
+            }
+            MethodInsnNode m = (MethodInsnNode) n;
+            if ("java/math/BigDecimal".equals(m.owner) && "<init>".equals(m.name)
+                    && "(Ljava/lang/String;)V".equals(m.desc)) {
+                return false;
+            }
+            if ("java/lang/Double".equals(m.owner) && "toString".equals(m.name)) {
+                return false;
+            }
+            if ("java/lang/Float".equals(m.owner) && "toString".equals(m.name)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static int countCalls(MethodNode mn, String owner, String target) {

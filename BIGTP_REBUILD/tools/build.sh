@@ -79,6 +79,12 @@ echo "== 7/7 verify, then publish =="
       "$STAGE/DragonBlockC-v1.4.85-bigtp-rebuild.jar" originals/DragonBlockC-v1.4.85.jar
 } | tee logs/verifier.log
 
+echo "== 8/8 round bytecode from the generated JAR =="
+java -Xverify:all -cp "build/test-classes;build/patcher-classes;$ASM" \
+    bigtp.tests.RoundBytecodeTest \
+    "$STAGE/JRMCore-v1.3.51-bigtp-rebuild.jar" \
+    originals/JRMCore-v1.3.51-original.jar | tee logs/round-bytecode-test.log
+
 mv -f "$STAGE"/*.jar dist/
 
 echo "== done =="

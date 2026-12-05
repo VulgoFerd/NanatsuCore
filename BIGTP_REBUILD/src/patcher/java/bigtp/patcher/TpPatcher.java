@@ -52,6 +52,7 @@ public final class TpPatcher implements Opcodes {
     static final String TP = "jrmcTpint";
     static final String ACCESS = "bigtp/core/TpAccess";
     static final String PROTOCOL = "bigtp/core/Protocol";
+    static final String ROUND = "bigtp/core/SafeRound";
 
     /** How far back from a store the {@code Integer.parseInt} call may sit. */
     private static final int PARSE_LOOKBACK = 6;
@@ -236,6 +237,7 @@ public final class TpPatcher implements Opcodes {
         if (!failures.isEmpty()) {
             return;
         }
+        patchRoundMethods(entries);
         patchPStats2(entries);
         patchPStatsHandler(entries);
         patchJrmcoreHelpers(entries);
@@ -273,6 +275,65 @@ public final class TpPatcher implements Opcodes {
     /** Marks a class as modified in the single write-back pass. */
     private void mark(String internalName) {
         modified.add(internalName);
+    }
+
+    /**
+     * Rewrites the two 3-argument rounding methods to {@link bigtp.core.SafeRound}.
+     *
+     * <p>Root cause of the stat-sheet crash: {@code StatSheetGui} divides by {@code attrs[2]}, so a
+     * zero attribute produces {@code Infinity}/{@code NaN}, and the stock body's
+     * {@code new BigDecimal(Double.toString(v))} throws {@code NumberFormatException} because
+     * {@code BigDecimal(String)} rejects {@code "Infinity"} and {@code "NaN"}.
+     *
+     * <p>The 2-argument overloads are left alone: they only widen and delegate, so they inherit the
+     * fix. For every finite input the new body performs the same {@code BigDecimal} operation on the
+     * same string, so behaviour is unchanged for all values that worked before.
+     */
+    private void patchRoundMethods(Map<String, byte[]> entries) {
+        ClassNode h = nodes.get("JinRyuu/JRMCore/JRMCoreH");
+        if (h == null) {
+            return;
+        }
+        int patched = 0;
+        MethodNode d = find(h, "round", "(DII)D");
+        if (d == null) {
+            fail("round patch: round(double,int,int) not found");
+        } else {
+            replaceRoundBody(d, new VarInsnNode(DLOAD, 0), ILOAD, 2, ILOAD, 3,
+                    new MethodInsnNode(INVOKESTATIC, ROUND, "round", "(DII)D", false),
+                    new InsnNode(DRETURN), 4);
+            patched++;
+        }
+        MethodNode f = find(h, "round", "(FII)F");
+        if (f == null) {
+            fail("round patch: round(float,int,int) not found");
+        } else {
+            replaceRoundBody(f, new VarInsnNode(FLOAD, 0), ILOAD, 1, ILOAD, 2,
+                    new MethodInsnNode(INVOKESTATIC, ROUND, "round", "(FII)F", false),
+                    new InsnNode(FRETURN), 3);
+            patched++;
+        }
+        if (patched == 2) {
+            mark(h.name);
+            log.add("JRMCoreH.round: non-finite inputs no longer reach BigDecimal(String)");
+        }
+    }
+
+    private void replaceRoundBody(MethodNode mn, VarInsnNode value, int scaleOp, int scaleSlot,
+            int modeOp, int modeSlot, MethodInsnNode call, InsnNode ret, int maxStack) {
+        mn.instructions.clear();
+        if (mn.tryCatchBlocks != null) {
+            mn.tryCatchBlocks.clear();
+        }
+        if (mn.localVariables != null) {
+            mn.localVariables.clear();
+        }
+        mn.instructions.add(value);
+        mn.instructions.add(new VarInsnNode(scaleOp, scaleSlot));
+        mn.instructions.add(new VarInsnNode(modeOp, modeSlot));
+        mn.instructions.add(call);
+        mn.instructions.add(ret);
+        mn.maxStack = maxStack;
     }
 
     /** Adds the long payload to the stats packet and switches it to a 64-bit wire field. */
@@ -1947,6 +2008,7 @@ public final class TpPatcher implements Opcodes {
             ClassNode cn = new ClassNode();
             new ClassReader(original).accept(cn, 0);
             int sites = retargetDisplayReads(cn);
+            int costSites = retargetCostReads(cn);
             if (sites == 0) {
                 fail("display class has no formattable TP read: " + name);
                 continue;
@@ -1955,6 +2017,9 @@ public final class TpPatcher implements Opcodes {
             cn.accept(cw);
             entries.put(name + ".class", cw.toByteArray());
             log.add("display read -> curTPLong: " + name + " (" + sites + " site(s))");
+            if (costSites > 0) {
+                log.add("display cost -> 64-bit: " + name + " (" + costSites + " site(s))");
+            }
         }
     }
 
@@ -2002,6 +2067,58 @@ public final class TpPatcher implements Opcodes {
                 FieldInsnNode read = (FieldInsnNode) pair[0];
                 read.name = "curTPLong";
                 read.desc = "J";
+                mn.instructions.remove(pair[1]);
+                sites++;
+            }
+        }
+        return sites;
+    }
+
+    /**
+     * Switches the printed attribute-upgrade cost from the saturated int to the exact 64-bit value.
+     *
+     * <p>Each formatting site has the shape
+     * {@code INVOKESTATIC JRMCoreH.attrCst:([II)I; I2L; INVOKESTATIC JRMCoreH.numSep:(J)}.
+     * Replacing the call with {@code TpAccess.attrCstLong:([II)J} and dropping the widening keeps
+     * the stack type at {@code numSep} unchanged, so the printed cost is the same number that
+     * {@code handleUpgrade} charges. Sites that keep the value as an {@code int} (button state,
+     * plain {@code append(int)}) are left alone: they cannot carry a 64-bit number.
+     */
+    private int retargetCostReads(ClassNode cn) {
+        int sites = 0;
+        for (MethodNode mn : cn.methods) {
+            if (mn.instructions == null || mn.instructions.size() == 0) {
+                continue;
+            }
+            List<AbstractInsnNode[]> pairs = new ArrayList<AbstractInsnNode[]>();
+            for (AbstractInsnNode n = mn.instructions.getFirst(); n != null; n = n.getNext()) {
+                if (!(n instanceof MethodInsnNode)) {
+                    continue;
+                }
+                MethodInsnNode m = (MethodInsnNode) n;
+                if (!"JinRyuu/JRMCore/JRMCoreH".equals(m.owner) || !"attrCst".equals(m.name)
+                        || !"([II)I".equals(m.desc)) {
+                    continue;
+                }
+                AbstractInsnNode widen = nextRealBeforeFrame(n);
+                if (widen == null || widen.getOpcode() != I2L) {
+                    continue;
+                }
+                AbstractInsnNode call = nextRealBeforeFrame(widen);
+                if (!(call instanceof MethodInsnNode)) {
+                    continue;
+                }
+                MethodInsnNode fmt = (MethodInsnNode) call;
+                if (!"JinRyuu/JRMCore/JRMCoreH".equals(fmt.owner) || !"numSep".equals(fmt.name)) {
+                    continue;
+                }
+                pairs.add(new AbstractInsnNode[] {n, widen});
+            }
+            for (AbstractInsnNode[] pair : pairs) {
+                MethodInsnNode cost = (MethodInsnNode) pair[0];
+                cost.owner = ACCESS;
+                cost.name = "attrCstLong";
+                cost.desc = "([II)J";
                 mn.instructions.remove(pair[1]);
                 sites++;
             }

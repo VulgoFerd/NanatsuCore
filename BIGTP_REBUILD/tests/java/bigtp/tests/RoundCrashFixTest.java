@@ -1,94 +1,85 @@
 package bigtp.tests;
 
-import java.lang.reflect.Method;
+import java.math.BigDecimal;
 
+import bigtp.core.SafeRound;
+
+/**
+ * Offline checks of the rounding helper that now backs {@code JRMCoreH.round}.
+ *
+ * <p>These exercise the helper itself. The proof that the <em>shipped</em> {@code JRMCoreH.round}
+ * calls it lives in {@link RoundBytecodeTest}, which runs against the generated JAR.
+ */
 final class RoundCrashFixTest {
 
     private RoundCrashFixTest() {
     }
 
-    static void roundDontThrowForHugeDoubles() throws Exception {
-        // stock JRMCoreH.round(double,int,int) does new BigDecimal(Double.toString(v)),
-        // which throws NumberFormatException when |v| >= 1e7 (scientific notation).
-        // The stub used by this test implements the safe fix: BigDecimal(double) exits safely.
-        Class<?> jrmc = loadClassSilently("JinRyuu.JRMCore.JRMCoreH");
-        if (jrmc == null) {
-            throw new AssertionError("JRMCoreH not on classpath");
+    /** The one input class that used to crash: division by zero yields a non-finite double. */
+    static void nonFiniteValuesDoNotThrow() {
+        if (!Double.isInfinite(SafeRound.round(Double.POSITIVE_INFINITY, 2, 4))) {
+            throw new AssertionError("round(+Inf) changed the value");
         }
-        Method m = null;
-        for (Method candidate : jrmc.getMethods()) {
-            if (candidate.getName().equals("round") && candidate.getParameterCount() == 3
-                    && candidate.getParameterTypes()[0] == double.class) {
-                m = candidate;
-                break;
-            }
+        if (!Double.isInfinite(SafeRound.round(Double.NEGATIVE_INFINITY, 2, 4))) {
+            throw new AssertionError("round(-Inf) changed the value");
         }
-        if (m == null) {
-            throw new AssertionError("round(double,int,int) not found on JRMCoreH");
+        if (!Double.isNaN(SafeRound.round(Double.NaN, 1, 4))) {
+            throw new AssertionError("round(NaN) changed the value");
         }
-        // Boundary where scientific notation begins (1.0E7) — must not throw.
-        double r1e7 = (Double) m.invoke(null, 9999999.5, 0, 4);
-        if (r1e7 < 0) {
-            throw new AssertionError("round(1e7) returned negative: " + r1e7);
+        if (!Float.isInfinite(SafeRound.round(Float.POSITIVE_INFINITY, 2, 4))) {
+            throw new AssertionError("round(float +Inf) changed the value");
         }
-        // Well past the old int ceiling (4.29e9) — must not throw and not go negative.
-        double rBig = (Double) m.invoke(null, 4294970330.0, 2, 1);
-        if (rBig < 0) {
-            throw new AssertionError("round(4.29e9) returned negative: " + rBig);
+        if (!Float.isNaN(SafeRound.round(Float.NaN, 1, 4))) {
+            throw new AssertionError("round(float NaN) changed the value");
         }
     }
 
-    static void roundRoundTripForNormalDoubles() throws Exception {
-        // normal rounding must still be preserved, not just the crash path.
-        Class<?> jrmc = loadClassSilently("JinRyuu.JRMCore.JRMCoreH");
-        if (jrmc == null) {
-            throw new AssertionError("JRMCoreH not on classpath");
-        }
-        Method m = null;
-        for (Method candidate : jrmc.getMethods()) {
-            if (candidate.getName().equals("round") && candidate.getParameterCount() == 3
-                    && candidate.getParameterTypes()[0] == double.class) {
-                m = candidate;
-                break;
+    /** For every finite value the result must be exactly the stock BigDecimal(String) result. */
+    static void finiteValuesMatchTheStockImplementation() {
+        double[] values = {0.0, -0.0, 1.0, 0.0001, 0.145, 1.005, 1234.567, 9999999.5,
+            1.0E7, 4294970330.0, -4294970330.0, 1.7976931348623157E308, -1.5};
+        int[] scales = {0, 1, 2, 3, 6};
+        int[] modes = {0, 1, 2, 3, 4, 5, 6, 7};
+        for (double v : values) {
+            for (int scale : scales) {
+                for (int mode : modes) {
+                    double expected;
+                    try {
+                        expected = new BigDecimal(Double.toString(v)).setScale(scale, mode).doubleValue();
+                    } catch (ArithmeticException | IllegalArgumentException e) {
+                        continue; // both implementations must agree on refusing it
+                    }
+                    double got = SafeRound.round(v, scale, mode);
+                    if (Double.compare(expected, got) != 0) {
+                        throw new AssertionError("round(" + v + "," + scale + "," + mode + ") = " + got
+                                + ", stock gives " + expected);
+                    }
+                }
             }
-        }
-        if (m == null) {
-            throw new AssertionError("round(double,int,int) not found on JRMCoreH");
-        }
-        double got = (Double) m.invoke(null, 1234.567, 2, 1);
-        if (Math.abs(got - 1234.57) > 0.005) {
-            throw new AssertionError("round(1234.567,2,1) = " + got + ", expected ~1234.57");
         }
     }
 
-    static void roundNoThrowForTinyScientificNotation() throws Exception {
-        // 0.0001 also reaches scientific notation; rounding it must not throw.
-        Class<?> jrmc = loadClassSilently("JinRyuu.JRMCore.JRMCoreH");
-        if (jrmc == null) {
-            throw new AssertionError("JRMCoreH not on classpath");
-        }
-        Method m = null;
-        for (Method candidate : jrmc.getMethods()) {
-            if (candidate.getName().equals("round") && candidate.getParameterCount() == 3
-                    && candidate.getParameterTypes()[0] == double.class) {
-                m = candidate;
-                break;
+    /** Same equivalence for the float overload. */
+    static void finiteFloatsMatchTheStockImplementation() {
+        float[] values = {0.0f, 0.0001f, 0.145f, 1234.567f, 1.0E7f, -2.5f, Float.MAX_VALUE};
+        int[] scales = {0, 1, 2, 4};
+        int[] modes = {0, 2, 4, 7};
+        for (float v : values) {
+            for (int scale : scales) {
+                for (int mode : modes) {
+                    float expected;
+                    try {
+                        expected = new BigDecimal(Float.toString(v)).setScale(scale, mode).floatValue();
+                    } catch (ArithmeticException | IllegalArgumentException e) {
+                        continue;
+                    }
+                    float got = SafeRound.round(v, scale, mode);
+                    if (Float.compare(expected, got) != 0) {
+                        throw new AssertionError("round(" + v + "f," + scale + "," + mode + ") = " + got
+                                + ", stock gives " + expected);
+                    }
+                }
             }
-        }
-        if (m == null) {
-            throw new AssertionError("round(double,int,int) not found on JRMCoreH");
-        }
-        double got = (Double) m.invoke(null, 0.0001, 2, 1);
-        if (got < 0) {
-            throw new AssertionError("round(0.0001) returned negative: " + got);
-        }
-    }
-
-    private static Class<?> loadClassSilently(String name) {
-        try {
-            return Class.forName(name);
-        } catch (ClassNotFoundException e) {
-            return null;
         }
     }
 }

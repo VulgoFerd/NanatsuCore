@@ -1,23 +1,93 @@
 package bigtp.core;
 
-/** Exact 64-bit cost of an attribute upgrade (mode 0..3 = 1/10/100/1000 points). */
-final class AttributeCost {
+/**
+ * Cost of an attribute upgrade, rebuilt from the JRMCore 1.3.51 bytecode and widened to 64 bits.
+ *
+ * <p>The original formula ({@code JRMCoreH.attributeCostAboveLimit(int[])},
+ * {@code JRMCoreH.attrCst(int,int)} and {@code JRMCoreH.attrCst(int)}) is reproduced step by step:
+ *
+ * <pre>
+ * base  = attributeCostAboveLimit(attrs)          // sum(attrs[i] * AttributeMulti[i]), float
+ * if (base &gt;= getMaxTP() || base &lt;= 0)            // original guard
+ *     return mode != 0 ? 0 : getMaxTP();
+ * mult  = attributeMultiplier(mode)                // 1, 10, 100 or 1000
+ * cost  = 0
+ * for (i = 0; i &lt; mult; i++) {                    // mult successive attribute points
+ *     step = attrCst(base + i)                     // exact per-point cost of the original mod
+ *     if (step == 0) return 0;                     // attribute cap reached
+ *     cost += step
+ * }
+ * return cost
+ * </pre>
+ *
+ * <p>The only deviation from the stock method is the accumulation itself: the original adds the
+ * steps into an {@code int} and returns {@code 0} as soon as the total passes
+ * {@code getMaxTP()}. That ceiling is a property of the 32-bit balance, not of the economy: with a
+ * 64-bit balance the total is a real cost and is returned exactly. Every other rule (per-point
+ * formula, attribute-cap stop, mode multiplier, guards) is unchanged, and the per-point value is
+ * read from the unpatched original method.
+ */
+public final class AttributeCost {
+
+    /** Source of the configuration values, so the pure formula can be tested offline. */
+    public interface Config {
+        int maxTP();
+
+        int multiplier(int mode);
+
+        int perPoint(int value);
+
+        int aboveLimit(int[] attrs);
+    }
+
+    /** Runtime configuration: the live JRMCore values, read on every call. */
+    private static final Config LIVE = new Config() {
+        @Override
+        public int maxTP() {
+            return JinRyuu.JRMCore.JRMCoreH.getMaxTP();
+        }
+
+        @Override
+        public int multiplier(int mode) {
+            return JinRyuu.JRMCore.JRMCoreH.attributeMultiplier(mode);
+        }
+
+        @Override
+        public int perPoint(int value) {
+            return JinRyuu.JRMCore.JRMCoreH.attrCst(value);
+        }
+
+        @Override
+        public int aboveLimit(int[] attrs) {
+            return JinRyuu.JRMCore.JRMCoreH.attributeCostAboveLimit(attrs);
+        }
+    };
+
     private AttributeCost() {
     }
 
+    /** Exact 64-bit cost of an attribute upgrade (mode 0..3 = 1/10/100/1000 points). */
     static long total(int[] attrs, int mode) {
-        long perPoint = mode;
-        switch (mode) {
-            case 0: perPoint = 1L; break;
-            case 1: perPoint = 10L; break;
-            case 2: perPoint = 100L; break;
-            case 3: perPoint = 1000L; break;
-            default: return 0L;
+        return total(attrs, mode, LIVE);
+    }
+
+    /** Same formula against an explicit configuration; used by the comparative tests. */
+    public static long total(int[] attrs, int mode, Config config) {
+        int base = config.aboveLimit(attrs);
+        if (base >= config.maxTP() || base <= 0) {
+            return mode != 0 ? 0L : config.maxTP();
         }
-        long nontrivial = 0;
-        for (int a : attrs) {
-            if (a > 0) { nontrivial++; }
+        int multiplier = config.multiplier(mode);
+        long cost = 0L;
+        int value = base;
+        for (int i = 0; i < multiplier; i++) {
+            int step = config.perPoint(value);
+            value++;
+            if (step == 0) {
+                return 0L;
+            }
+            cost += step;
         }
-        return perPoint * nontrivial;
+        return cost > 0L ? cost : 0L;
     }
 }
