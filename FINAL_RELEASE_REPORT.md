@@ -57,7 +57,7 @@ resultado é a soma exata (ex.: 1000 pontos a partir de 135000 = 677.495.000 na 
 | Tela calcula o custo | `JRMCoreH.PlyrAttrbts` + `mcu` (JRMCoreGuiScreen) / `upgradeCounter` (StatSheetGui) → `TpAccess.attrCstLong:([II)J` → `numSep` / `append(J)` |
 | Clique envia o modo | `Upg((byte)(atributo + modo*6))` — `JRMCoreGuiScreen:9799`, `StatSheetGui:156` |
 | Servidor deriva o modo | `bipush 6; idiv; istore 16` — `handleUpgrade:305-308` |
-| Servidor calcula o custo | `JGPlayerMP.getAttributes()` + `ILOAD 16` → `TpAccess.attrCstLong` → `affordUpgrade` → `spendAttrUpgrade` (recalcula com a mesma função) |
+| Servidor calcula o custo | `310: aload 6` (attrs) `312: iload 16` (modo) `314: attrCstLong` → `318: affordUpgrade` → `402-407: spendAttrUpgrade(player, attrs, modo)` (recalcula com a mesma função) |
 
 Fórmula, função e **modo** coincidem; o array não: a tela usa o espelho do cliente e o servidor o NBT.
 Portanto a igualdade numérica depende de o cliente estar sincronizado e **não foi verificada em jogo**
