@@ -673,6 +673,34 @@ public final class TpPatcher implements Opcodes {
             return;
         }
         log.add("ComJrmctp: confirmation messages report the 64-bit amount");
+        // Guard: skip the spend entirely when the balance is insufficient, so an invalid
+        // operation neither changes the balance nor prints a misleading "success".
+        List<AbstractInsnNode> takeMatch = matchAt(mn.instructions, new String[] {
+            "ALOAD 12", "LDC " + TP, "ILOAD 14",
+            "INVOKEVIRTUAL " + NBT + "." + SET_INT_NBT + "(Ljava/lang/String;I)V"
+        });
+        if (takeMatch != null && !takeMatch.isEmpty()) {
+            AbstractInsnNode anchor = takeMatch.get(0);
+            LabelNode endLabel = new LabelNode();
+            AbstractInsnNode lastRet = null;
+            for (AbstractInsnNode n = mn.instructions.getLast(); n != null; n = n.getPrevious()) {
+                if (n.getOpcode() == RETURN) { lastRet = n; break; }
+            }
+            if (lastRet != null) {
+                mn.instructions.insertBefore(lastRet, endLabel);
+            }
+            InsnList guard = new InsnList();
+            guard.add(new VarInsnNode(ALOAD, 12));
+            guard.add(new MethodInsnNode(INVOKESTATIC, ACCESS, "read",
+                    "(L" + NBT + ";)J", false));
+            guard.add(new VarInsnNode(LLOAD, 6));
+            guard.add(new InsnNode(LCMP));
+            LabelNode proceed = new LabelNode();
+            guard.add(new JumpInsnNode(IFGE, proceed));
+            guard.add(new JumpInsnNode(GOTO, endLabel));
+            guard.add(proceed);
+            mn.instructions.insertBefore(anchor, guard);
+        }
         // take: new = old - amount, then push the new balance to the client so the HUD
         // does not wait for the next periodic stats2 packet.
         int take = replaceSequence(mn, new String[] {

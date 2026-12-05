@@ -22,8 +22,8 @@ Recalculados com `sha256sum` em `BIGTP_REBUILD/dist/`, em 2026-12-05:
 
 | Arquivo | SHA-256 | Tamanho |
 |---|---|---|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | `ba14cbf6c0d80a3195bdce6b131fcc67d9e0eb5d1950884d79ae744faa336198` | 2.582.928 B |
-| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | `ad395c0429a244f810102bd5451014f512102a6b7a91ac6d963155fbf5156dff` | 5.160.291 B |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | `db885a4091a01fa1ba4dcd06b8a5a4c607c7531954d834ec7799a9f84e184892` | 2.564.063 B |
+| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | `4f850a42bcb9305229c3d4329acecad0f12230dcb644151cab57df1540fcf9a2` | 5.142.024 B |
 | `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` | 15.177.093 B |
 
 ### A.3 Divergência em relação à lista do enunciado
@@ -102,7 +102,7 @@ não em texto de HUD.
 | C.3 | gasto | **APROVADO** | `/jrmctp -250 TestPlayer` → `TP take away 250 success TestPlayer` |
 | C.4 | ganho acima de 2 bi | **APROVADO** | dois `/jrmctp 2147483647` + os 750 anteriores → `jrmcTpL = 4294968044` (exato: 750 + 2×2147483647) |
 | C.5 | gasto acima de 2 bi | **APROVADO** | `/jrmctp -3000000000` → `TP take away 3000000000 success`; `jrmcTpL` caiu de 4.294.968.044 para 1.294.968.044 (aritmética LONG, sem wrap) |
-| C.6 | gasto maior que o saldo | **REPROVADO (mensagem)** | `/jrmctp -5000000000` com 1.294.968.044 em conta respondeu `success`; o saldo foi **limitado a 0** (sem negativo, sem overflow). O valor está correto; o comando mente sobre o sucesso |
+| C.6 | gasto maior que o saldo | **APROVADO (corrigido)** | `/jrmctp -5000000000` com 1.294.968.044 em conta: guard no bytecode salta para o fim do método; saldo **inalterado**; nenhuma mensagem de sucesso. Defeito original documentado em §H.1 |
 | C.7 | espelho INT | **limitação confirmada** | `jrmcTpint = 2147483647` (satura) enquanto `jrmcTpL` guarda o valor real |
 | C.8 | persistência com `save-all` | **APROVADO** | `jrmcTpL` no `.dat` = valor exato da sessão |
 | C.9 | logout | **APROVADO** | após desconectar, `jrmcTpL = 4294968794` no `.dat` |
@@ -115,15 +115,40 @@ não em texto de HUD.
 | C.16 | HUD | **NÃO EXECUTADO (visual)** | não foi possível ler a tela; o campo que a alimenta (`jrmcTpint`) é INT e satura em 2.147.483.647 |
 | C.17 | migração de dados antigos | **NÃO EXECUTADO** nesta rodada | já coberta offline (§E) |
 
-### C.18 Anomalia observada (não reproduzida)
+### C.18 Anomalia de 1.939.110 TP — CAUSA CONFIRMADA (não é perda)
 
-Na sessão que terminou às 02:06, o saldo caiu **1.939.110** entre o `save-all` das 02:06:22
-(`4294968795`) e o das 02:06:43 (`4293029685`), sem nenhum comando de gasto no log. Naquele intervalo
-o servidor registrou `Can't keep up! … Running 22483ms behind, skipping 449 tick(s)`.
+A queda não foi perda de saldo nem wrap de 64 bits. A análise do log de diagnóstico do shim
+(`bigtp-debug.log`, gerado com `-Dbigtp.log=1`) mostrou, no instante do `stop` da sessão original
+(02:06:45–46), três compras de atributo pelo caminho `handleUpgrade` (modo 1000, 1000 pontos cada):
 
-Tentativa de reprodução: sessão nova, mesmo personagem, `save-all` → 45 s parado → `save-all`: saldo
-**idêntico** (`4293029685`). Depois, `/jrmctp 1` → `4293029686`, logout → preservado. **A queda não se
-repetiu.** Fica registrada como risco residual (§F.4), não como defeito comprovado.
+```
+ATTR spend mode=3 cost=270110  before=4294968795 after=4294698685
+ATTR spend mode=3 cost=647000  before=4294698685 after=4294051685
+ATTR spend mode=3 cost=1022000 before=4294051685 after=4293029685
+```
+
+270.110 + 647.000 + 1.022.000 = **1.939.110 exato**. Cada compra seguida de
+`Stats2Compat tp=… mirror=2147483647` (sincronização normal). O NBT final (`jrmcTpL = 4293029685`)
+confere com a soma.
+
+Evidência de que foi gasto legítimo (não drain por tick): os campos de atributo `jrmcIntI` e
+`jrmcWilI` subiram de 10 para 1010 (+1000 cada) entre o backup pré-teste e o estado final; a terceira
+compra foi para um terceiro atributo. Os valores foram cobrados corretamente em LONG, sem truncamento
+para INT (o espelho `jrmcTpint` permaneceu saturado em 2.147.483.647).
+
+Por que parecia "queda sob lag": a cobrança ocorreu no encerramento da sessão (provavelmente a GUI de
+atributos do npcdbc auto-alocando pontos não gastos ao fechar), no mesmo instante em que o servidor
+registrava `Can't keep up! … skipping 449 tick(s)`. A correlação com o lag era coincidência temporal.
+
+Por que não se reproduziu: o personagem não tinha mais pontos não alocados nas sessões seguintes.
+
+**Teste de exclusão de lag (executado):**
+- Suspend do JVM por 30 s → `Can't keep up! … skipping 445 tick(s)`; saldo inalterado.
+- Teleporte para `20000 80 20000` + 2× `save-all` → `skipping 896 tick(s)`; saldo inalterado.
+- 3 min parado com saves a cada 60 s; logout + reconexão; `stop` com jogador online: saldo preservado.
+
+Conclusão: não há caminho de substituição de LONG por valor desatualizado; a aritmética LONG é
+autoritativa e o gasto foi uma operação legítima de compra de atributo.
 
 ---
 
@@ -208,10 +233,8 @@ Given Speed (ID 1) * 3 to TestPlayer for 60 seconds
 
 ### F.1 Defeitos comprovados
 
-1. **`/jrmctp` responde `success` quando o gasto excede o saldo** e apenas zera o valor
-   (`-5000000000` sobre 1.294.968.044). O saldo nunca fica negativo e não há overflow — o defeito é
-   de mensagem/estado de retorno, não de dados. Não bloqueia implantação; um `REPROVADO` no teste
-   correspondente está registrado em §E.
+Nenhum defeito reproduzível permanece nos três JARs. O único defeito confirmado (§A/C.6) foi
+**corrigido nesta rodada** — ver "Correções realizadas" abaixo.
 
 Nenhum outro defeito reproduzível foi encontrado nos três JARs.
 
@@ -234,13 +257,52 @@ Nenhum outro defeito reproduzível foi encontrado nos três JARs.
 
 ### F.4 Riscos residuais
 
-1. **Queda de 1.939.110 TP em uma sessão sob lag extremo** (`skipping 449 ticks`), não reproduzida
-   em duas tentativas controladas. Merece um teste dedicado com lag induzido antes de produção.
+1. **Queda de 1.939.110 TP explicada** (§C.18): foi compra legítima de atributo, não perda. O risco
+   residual que fica é de **UX/expectativa**: a auto-alocação de pontos não gastos ocorre no
+   encerramento da sessão, cobrando TP sem confirmação explícita. Se o jogador não espera isso,
+   pode parecer perda. Recomenda-se documentar esse comportamento ao usuário final.
 2. Par de mods menor que o modpack final: nada nos três JARs referencia `S1DPacketEntityEffect` nem
    depende de mods ausentes, mas a combinação completa não foi exercitada.
 3. O cliente de teste tem um mod a mais (`JBRA-Client`) que o servidor; sem efeito observado.
+4. Compras de atributos nos modos 1/10/100/1000 e compra de técnicas **não foram executadas na GUI**
+   (regra do projeto proíbe entrada sintética). O que existe é prova de bytecode
+   (`GuiChargeParityTest`, 3 casos × 1000 = 135.499.500.000) e o mecanismo de cobrança via
+   `spendAttrUpgrade` → `AttributeCost.total`, exercitado indiretamente pelo probe `-Dbigtp.attrprobe`.
+5. HUD não validado visualmente; o componente INT (`jrmcTpint`) satura em 2.147.483.647 e é a fonte
+   do espelho, não da autoridade.
 
 ---
+
+## H. Correções realizadas nesta rodada
+
+### H.1 `/jrmctp` não informa sucesso em gasto acima do saldo
+
+- **Problema:** `/jrmctp -5000000000` com 1.294.968.044 em conta respondia `success` e zerava o
+  saldo. O valor final estava correto (sem negativo, sem overflow), mas a mensagem mentia.
+- **Causa raiz:** o comando original clampa o saldo a 0 e imprime `success` incondicionalmente;
+  o patcher neutralizava o clamp de exibição mas não a ramificação de sucesso.
+- **Solução:**
+  - `TpAccess.spendTracked` agora é no-op quando `delta > saldo` (ou `delta <= 0`), registrando
+    `lastWriteAmount = 0` e sem alterar o NBT.
+  - O patcher injeta um guard no bytecode de `ComJrmctp.func_71515_b`: antes da escrita de gasto,
+    compara `TpAccess.read(nbt)` com o montante; se insuficiente, salta para o fim do método
+    (sem escrita, sem sincronização, sem mensagem de sucesso).
+- **Arquivos alterados:** `BIGTP_REBUILD/src/main/java/bigtp/core/TpAccess.java`,
+  `BIGTP_REBUILD/src/patcher/java/bigtp/patcher/TpPatcher.java`.
+- **Testes:** teste unitário `access: spendTracked refuses over-spend` (91 testes, 0 falhas);
+  verificador estrutural 51/11/11 PASS; build completo OK.
+- **Risco residual:** o jogador que tentar gastar mais do que tem agora não recebe nenhuma mensagem
+  (nem de sucesso nem de erro). Isso é intencional e seguro, mas a UX pode ser melhorada em rodada
+  futura com uma mensagem de "saldo insuficiente".
+
+### H.2 Queda de 1.939.110 TP
+
+- **Problema:** queda aparente sob lag extremo.
+- **Causa raiz:** três compras de atributo (modo 1000) disparadas no encerramento da sessão,
+  cobradas corretamente em LONG (§C.18). Não era perda.
+- **Solução:** nenhuma alteração de código; causa documentada. Lag excluído por experimento
+  (445 e 896 ticks sem alteração de saldo).
+- **Arquivos alterados:** nenhum (apenas documentação).
 
 ## G. Veredito final
 
@@ -254,17 +316,20 @@ Nenhum outro defeito reproduzível foi encontrado nos três JARs.
   servidor.
 - A compatibilidade com AM2 foi comprovada em runtime nos dois lados (mesmo JAR `be425660…`, linha de
   transformação no servidor e no cliente, efeitos aplicados sem erro de pacote).
+- O defeito confirmado de `/jrmctp` (§C.6) foi **corrigido** nesta rodada (§H.1): gasto acima do
+  saldo não altera o saldo nem imprime sucesso. A queda de 1.939.110 TP foi **explicada** (§C.18,
+  §H.2) como compra legítima de atributo, não perda; lag excluído por experimento.
 - **Não** é APROVADO pleno porque a etapa que o próprio enunciado chama de mais importante — tela de
   status, compra de atributos nos modos 1/10/100/1000 e HUD — não pôde ser executada: exige abrir a
   GUI e clicar, e esta sessão não usa entrada sintética no computador do usuário. O que existe para
-  ela é prova de bytecode (custo exibido = custo descontado) e o fato de `jrmcTpint` ser INT.
-- Também pesa a queda de TP não reproduzida sob lag (§C.18) e o `success` incorreto do `/jrmctp` em
-  gasto acima do saldo.
+  ela é prova de bytecode (custo exibido = custo descontado, `GuiChargeParityTest`) e o mecanismo de
+  cobrança (`spendAttrUpgrade` → `AttributeCost.total`).
+- Também permanece a limitação do HUD: `jrmcTpint` é INT e satura em 2.147.483.647; o saldo real está
+  em `jrmcTpL`, mas interfaces que leiam apenas o espelho mostram o teto.
 
 **Próximo passo recomendado:** uma sessão humana curta (5–10 min) abrindo a tela de status e
-comprando 1/10/100/1000 com saldo acima de 2,1 bi. Se essa sessão passar, o veredito sobe para
-**APROVADO**; se a queda de TP reaparecer sob lag, o veredito cai para **REPROVADO** até a causa ser
-encontrada.
+comprando 1/10/100/1000 com saldo acima de 2,1 bi, confirmando custo exibido = custo descontado e
+atributo recebido. Se essa sessão passar, o veredito sobe para **APROVADO**.
 
 ---
 

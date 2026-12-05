@@ -59,6 +59,7 @@ public final class TestRunner {
         runner.run("access: setCompat forwards other keys", TpAccessTests::setCompatForwards);
         runner.run("access: setCompat applies TP delta", TpAccessTests::setCompatAppliesDelta);
         runner.run("access: read above INT_MAX saturates", TpAccessTests::readIntSaturates);
+        runner.run("access: spendTracked refuses over-spend", TpAccessTests::spendTrackedRefusesOverSpend);
         runner.run("access: forget releases the tracked state",
                 TpAccessTests::forgetReleasesTrackedState);
                 runner.run("access: stale bookkeeping expires",

@@ -73,6 +73,17 @@ final class TpAccessTests {
         Assert.equal("map empty", 0, TpAccess.trackedPlayers());
     }
 
+    static void spendTrackedRefusesOverSpend() {
+        NBTTagCompound nbt = new NBTTagCompound();
+        TpAccess.set(nbt, 100L);
+        TpAccess.spendTracked(nbt, 500L);
+        Assert.equal("balance unchanged", 100L, TpAccess.read(nbt));
+        Assert.equal("nothing applied", 0L, TpAccess.lastWriteAmount());
+        TpAccess.spendTracked(nbt, 50L);
+        Assert.equal("partial spend applied", 50L, TpAccess.read(nbt));
+        Assert.equal("applied amount", 50L, TpAccess.lastWriteAmount());
+    }
+
     static void readIntSaturates() {
         NBTTagCompound nbt = new NBTTagCompound();
         TpAccess.set(nbt, 42L);

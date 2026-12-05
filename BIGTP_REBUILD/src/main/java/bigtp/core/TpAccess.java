@@ -175,6 +175,13 @@ public final class TpAccess {
      */
     public static void spendTracked(NBTTagCompound nbt, long delta) {
         long before = read(nbt);
+        // An over-spend must not touch the balance: the command's guard should have
+        // already skipped this call, but defending here keeps the authority intact even
+        // if a caller (or a stale client) reaches us with an impossible amount.
+        if (delta <= 0L || delta > before) {
+            LAST_WRITE_AMOUNT.get()[0] = 0L;
+            return;
+        }
         long after = TpStore.spend(new McTag(nbt), delta);
         LAST_WRITE_AMOUNT.get()[0] = Math.max(0L, before - after);
     }
