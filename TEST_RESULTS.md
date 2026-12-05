@@ -388,3 +388,42 @@ crash só ocorre com a tela de status aberta.
 
 Faltam 3.2–3.4, 4.1–4.4 e a leitura visual da HUD (2.2). O resto do critério do §8 do roteiro está
 verde **no nível de logs**.
+
+## 9.9 Homologação com servidor homolog e cliente TestPlayer (2026-12-04T23:57 BRT)
+
+### 9.9.1 Ambiente
+
+- Servidor homolog: `AUDITORIA_DBC/HOMOLOG_SINGLE_PLAYER/` com `server.properties` (25566, rcon 25575, `homolog1`, `max-players=2`).
+- Cliente TestPlayer: `nntdarkmp_testD/` (mods em `mods/`, `options.txt` com `lastServer:localhost:25566`).
+- JARs BigTP em uso: `JRMCore-v1.3.51-bigtp-rebuild.jar`, `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar`, `DragonBlockC-v1.4.85-bigtp-rebuild.jar` (SHA conferidos, mesma versão do `dist/`).
+
+### 9.9.2 Servidor homolog
+
+- Subiu: `Done (2,647s)!` + `RCON running on 0.0.0.0:25575`.
+- RCON: `AUTH OK`, `list` → 0/2 players online.
+
+### 9.9.3 Cliente TestPlayer
+
+- **NÃO SUBIDO**: sem script de boot (`.sh/.bat`) na instância e sem entrada sintética/dispositivo, não foi possível subir o cliente TestPlayer aqui.
+- `options.txt` corrigido: `lastServer:localhost:25566` (era `25565`).
+
+### 9.9.4 Itens do roteiro
+
+- **3.1 ganho por caminho legítimo**: NÃO EXECUTADO (exige cliente conectado e fluxo visual ou probe; sem cliente, não reproduzível).
+- **3.4 compra tipo 80**: NÃO EXECUTADO (GUI de compra).
+- **3.5 gasto em técnica**: NÃO EXECUTADO (GUI `handleTech`/`handleQuad`).
+- **4.2 HUD/status com TP grande**: NÃO EXECUTADO (exige cliente com o JAR corrigido conectado e abrir a tela de status — confirmação em jogo pendente da correção do round).
+- **4.3 gastar 1 ponto de atributo**: NÃO EXECUTADO (GUI `handleUpgrade`/`handleChar`).
+- **Conferência visual da HUD**: NÃO EXECUTADA (só visual).
+
+### 9.9.5 Limitações
+
+- Sem cliente TestPlayer conectado, não há player no `list` do servidor, logo não foi possível rodar comandos de TP (`jrmctp`) para TestPlayer neste turno.
+- Os itens de GUI dependem de interação/visual no cliente; não há como rodá-los via RCON/console, e entrada sintética/dispositivo não é permitida.
+
+### 9.9.6 Próximo passo
+
+- Subir o cliente TestPlayer com o launcher do computador (ou script de boot) conectando ao `localhost:25566`, confirmar login, e então rodar 3.1/3.4/3.5/4.2/4.3 + conferência visual HUD; registrar os resultados reais.
+
+---
+(atualizado 2026-12-04T23:57 BRT)
