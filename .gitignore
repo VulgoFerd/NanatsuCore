@@ -69,3 +69,5 @@ temp_extract/
 /natives_launch.txt
 /AUDITORIA_PRE_IMPLEMENTACAO_1.0.6.md
 /config/
+# ---------- danos/artefatos e ferramentas externas ----------
+/.NET/

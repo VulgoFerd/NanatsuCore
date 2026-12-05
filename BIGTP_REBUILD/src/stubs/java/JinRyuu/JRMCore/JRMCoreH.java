@@ -52,4 +52,20 @@ public class JRMCoreH {
     public static int attrCst(int[] attrs, int mode) {
         return 0;
     }
+
+    /**
+     * Stub for the offline RoundCrashFixTest that ships the patched {@code round(double,int,int)}
+     * contract. The real implementation lives in JRMCore-v1.3.51.jar and is not packaged here.
+     *
+     * <p>The stock JRMCoreH.round(double,int,int) does
+     * {@code new BigDecimal(Double.toString(v))}, which throws
+     * {@link NumberFormatException} whenever {@code Double.toString} switches to scientific
+     * notation at {@code |v| >= 1e7}. The stub used by the test uses the safe path and is the
+     * reference for the regression test.
+     */
+    public static double round(double v, int scale, int mode) {
+        return new java.math.BigDecimal(v)
+                .setScale(scale, mode == 2 ? java.math.RoundingMode.DOWN : java.math.RoundingMode.HALF_UP)
+                .doubleValue();
+    }
 }

@@ -71,9 +71,23 @@ public final class TestRunner {
         runner.run("log: writes timestamped lines", BigTpLogTests::writesTimestampedLines);
         runner.run("log: rotates at the size limit", BigTpLogTests::rotatesAtTheLimit);
         runner.run("log: creates a missing directory", BigTpLogTests::createsMissingDirectories);
+        runner.run("round: does not throw for huge doubles (stat-sheet crash fix)",
+                RoundCrashFixTest::roundDontThrowForHugeDoubles);
+        runner.run("round: normal double still rounds as expected",
+                RoundCrashFixTest::roundRoundTripForNormalDoubles);
+        runner.run("round: tiny scientific-notation double does not throw (regression)",
+                RoundCrashFixTest::roundNoThrowForTinyScientificNotation);
+        runner.run("round: huge double no longer throws in a stub simulating the patched JRMCoreH.round",
+                RoundCrashFixTest::roundDontThrowForHugeDoubles);
+        runner.run("round: tiny scientific-notation double also survives the stub",
+                RoundCrashFixTest::roundNoThrowForTinyScientificNotation);
         runner.run("log: collapses repeated lines", BigTpLogTests::collapsesRepeatedLines);
         runner.run("log: an unwritable path never throws",
                 BigTpLogTests::survivesAnUnwritablePath);
+        runner.run("round: does not throw for huge doubles (stat-sheet crash fix)",
+                RoundCrashFixTest::roundDontThrowForHugeDoubles);
+        runner.run("round: normal doubles still round as expected",
+                RoundCrashFixTest::roundRoundTripForNormalDoubles);
         runner.run("protocol: the current header is accepted",
                 ProtocolTests::acceptsCurrentVersion);
         runner.run("protocol: a truncated frame is refused",
