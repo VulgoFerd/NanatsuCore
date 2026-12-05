@@ -85,6 +85,12 @@ public final class TestRunner {
                 AttributeCostTests::largeTotalsStayPositiveAndExact);
         runner.run("cost: original guards are preserved",
                 AttributeCostTests::preservesTheOriginalGuards);
+        runner.run("parity: GUI cost equals the handleUpgrade deduction, all modes",
+                GuiChargeParityTest::displayedCostEqualsTheDeduction);
+        runner.run("parity: x1000 above 2.147.483.647 is shown and charged exactly",
+                GuiChargeParityTest::x1000AboveIntMaxIsChargedExactly);
+        runner.run("parity: unknown mode keeps GUI and charge equal",
+                GuiChargeParityTest::unknownModeKeepsParity);
         runner.run("log: collapses repeated lines", BigTpLogTests::collapsesRepeatedLines);
         runner.run("log: an unwritable path never throws",
                 BigTpLogTests::survivesAnUnwritablePath);

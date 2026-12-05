@@ -308,9 +308,9 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/patcher/java/bigtp/patcher/TpVerifier.java": {
-    "mtime": 1796440898.848247,
-    "seen": 1796441112.5454779,
-    "ast_hash": "0931f19ab1354fbe41ddda34c4b571e6",
+    "mtime": 1796441774.2360983,
+    "seen": 1796442117.0806215,
+    "ast_hash": "fa8d74b2493a82db8e862e11db87023a",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/stubs/java/JinRyuu/JRMCore/JRMCoreH.java": {
@@ -356,9 +356,9 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tests/java/bigtp/tests/TestRunner.java": {
-    "mtime": 1796440211.4289694,
-    "seen": 1796441112.545604,
-    "ast_hash": "862aea33ef92582e345ae3e24ec0fb99",
+    "mtime": 1796441765.8092556,
+    "seen": 1796442117.0806725,
+    "ast_hash": "440cf12707119ca3907bca425ba99fa0",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tests/java/bigtp/tests/TpAccessTests.java": {
@@ -530,9 +530,9 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/main/java/bigtp/core/AttributeCost.java": {
-    "mtime": 1796440015.689703,
-    "seen": 1796441112.5454278,
-    "ast_hash": "a067767a5e30ce28199a75fea92756b9",
+    "mtime": 1796441679.364035,
+    "seen": 1796442117.0805807,
+    "ast_hash": "7db78674f633aae492411fe33ab0293a",
     "semantic_hash": ""
   },
   "AUDITORIA_FINAL/BIGTP_RELEASE_READINESS_REPORT.md": {
@@ -614,9 +614,9 @@
     "semantic_hash": ""
   },
   "INSTALLATION_AND_ROLLBACK.md": {
-    "mtime": 1796440978.761169,
-    "seen": 1796441112.5460086,
-    "ast_hash": "bcfa5463fd23241746255374cda18fdd",
+    "mtime": 1796441844.0511448,
+    "seen": 1796442117.0808702,
+    "ast_hash": "5d92a932f373a1f71d5869a4e2d25c9e",
     "semantic_hash": ""
   },
   "MULTIPLAYER_LOAD_TEST.md": {
@@ -626,9 +626,9 @@
     "semantic_hash": ""
   },
   "REMAINING_RISKS.md": {
-    "mtime": 1796441075.2982087,
-    "seen": 1796441112.5460227,
-    "ast_hash": "d41e3f8b24762e593bc00d254564a1be",
+    "mtime": 1796441979.478359,
+    "seen": 1796442117.0808804,
+    "ast_hash": "5c2acf7c27d650359c1a379e1286a829",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/main/java/bigtp/core/Protocol.java": {
@@ -680,15 +680,15 @@
     "semantic_hash": ""
   },
   "TECHNICAL_CHANGES.md": {
-    "mtime": 1796441072.6742015,
-    "seen": 1796441112.5460258,
-    "ast_hash": "42598ae48d1b2be3fe26c0aae5a595c3",
+    "mtime": 1796441942.6905148,
+    "seen": 1796442117.0808828,
+    "ast_hash": "fc567278df76f12396c28cbd57968492",
     "semantic_hash": ""
   },
   "TEST_RESULTS.md": {
-    "mtime": 1796441081.9904623,
-    "seen": 1796441112.5460289,
-    "ast_hash": "da6d814477cb9b8b5981130e29f2dc75",
+    "mtime": 1796442098.16439,
+    "seen": 1796442117.0808852,
+    "ast_hash": "cb940ce184d4887f502e3a8a42f0b982",
     "semantic_hash": ""
   },
   "HOMOLOGATION_SINGLE_PLAYER.md": {
@@ -722,9 +722,15 @@
     "semantic_hash": ""
   },
   "FINAL_RELEASE_REPORT.md": {
-    "mtime": 1796441085.7868073,
-    "seen": 1796441112.545995,
-    "ast_hash": "4938d4b78da56e0ce1e59ce8a8bec452",
+    "mtime": 1796441960.7733471,
+    "seen": 1796442117.0808623,
+    "ast_hash": "a006ab6988436d3be06c4d1d6d6e2def",
+    "semantic_hash": ""
+  },
+  "BIGTP_REBUILD/tests/java/bigtp/tests/GuiChargeParityTest.java": {
+    "mtime": 1796441757.9571643,
+    "seen": 1796442117.0806615,
+    "ast_hash": "a3de0c7c9df13bb959dab5d3cb82d0e7",
     "semantic_hash": ""
   }
 }

@@ -31,23 +31,25 @@ java -Xverify:all -cp "build/classes;build/stub-classes;build/patcher-classes;bu
 ```
 
 ```text
-PASSED: 74
+PASSED: 88
 FAILED: 0
 ```
 
-78 casos, **78 aprovados, 0 reprovados**. Eram 52 antes da rodada 2; 22 entraram lá e 4 nesta
-rodada:
+88 casos, **88 aprovados, 0 reprovados** (build atual; a tabela é lida do `logs/unit-tests.log`):
 
 | Grupo | Casos |
 |---|---:|
 | `store` (persistência, espelho, Long.MAX) | 19 |
 | `migrate` (dados antigos) | 15 |
-| `access` (ciclos de vida, expiração em escala) | 7 |
-| `log` (suíte, diretório, rotação, colapso) | 7 |
-| `protocol` (versão e tamanho do pacote) | 9 |
 | `ingress` (valor de TP da recompensa) | 10 |
-| `patch`/`guard` (forma do bytecode) | 11 |
-| **total** | **78** |
+| `protocol` (versão e tamanho do pacote) | 9 |
+| `log` (suíte, diretório, rotação, colapso) | 7 |
+| `access` (ciclos de vida, expiração em escala) | 7 |
+| `guard`/`patch` (regras e forma do bytecode) | 11 |
+| `cost` (fórmula de 64 bits) | 4 |
+| `round` (não finitos, bytecode distribuído) | 3 |
+| `parity` (GUI × cobrança) | 3 |
+| **total** | **88** |
 
 O teste do log desativado roda em JVM separada e não entra nesta contagem (ver §2.1).
 
@@ -98,9 +100,9 @@ Precisa de JVM separada porque a flag é lida uma única vez na inicialização 
 
 | JAR | Classes lidas | Classes reprovadas | Métodos com falha | Checagens |
 |---|---:|---:|---:|---|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 362 | 0 | 0 | **42 passed, 0 failed** |
-| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 521 | 0 | 0 | **10 passed, 0 failed** |
-| `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | 838 | 0 | 0 | **10 passed, 0 failed** |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 362 | 0 | 0 | **51 passed, 0 failed** |
+| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 521 | 0 | 0 | **11 passed, 0 failed** |
+| `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | 838 | 0 | 0 | **11 passed, 0 failed** |
 
 Checagens por JAR: parse de todas as classes, versão de classe ≤ 52 (Java 8), análise de fluxo
 (ASM `BasicVerifier`) em todo método, nenhuma entrada original removida, runtime injetado apenas
@@ -180,8 +182,8 @@ gerado e verificado pela JVM; suíte de 74 casos verde.
 
 | Arquivo | Bytes | SHA-256 |
 |---|---:|---|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.581.135 | `5eb8b07412d6da8f470a57182fc0f0180ee54dc96eed4470d6ef8a32d4b7a2e6` |
-| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.158.437 | `7069bfa908c42027c4389fd1d5687476d00ea5a46a068e0cf7158c25f3500d0d` |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.582.928 | `ba14cbf6c0d80a3195bdce6b131fcc67d9e0eb5d1950884d79ae744faa336198` |
+| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.160.291 | `ad395c0429a244f810102bd5451014f512102a6b7a91ac6d963155fbf5156dff` |
 | `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | 15.177.093 | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` |
 
 Build determinístico (timestamp fixo e ordem ordenada): duas execuções consecutivas de
@@ -434,8 +436,8 @@ verde **no nível de logs**.
 `bash tools/build.sh` → `EXIT=0`
 
 ```text
-PASSED: 85      FAILED: 0        (suíte offline, com -Xverify:all)
-=== 49 passed, 0 failed ===      (verificador JRMCore — era 42 na rodada 3)
+PASSED: 88      FAILED: 0        (suíte offline, com -Xverify:all)
+=== 51 passed, 0 failed ===      (verificador JRMCore — era 42 na rodada 3)
 === 11 passed, 0 failed ===      (verificador NPCDBC)
 === 11 passed, 0 failed ===      (verificador DBC)
 PASS patched: round(+Inf,2,4) = Infinity
@@ -447,19 +449,20 @@ PASS stock: round(+Inf) throws java.lang.NumberFormatException
 === round bytecode: OK ===
 ```
 
-Contagem exata do build: **85** casos na suíte principal (`^  PASS` em `logs/unit-tests.log`), **1**
-no `DisabledLogTest` (JVM separada) e **6** verificações no `RoundBytecodeTest` — 92 verificações em
-3 etapas. Verificador: 49/11/11.
+Contagem exata do build: **88** casos na suíte principal (`^  PASS` em `logs/unit-tests.log`), **1**
+no `DisabledLogTest` (JVM separada) e **6** verificações no `RoundBytecodeTest` — 95 verificações em
+3 etapas. Verificador: 51/11/11.
 
-Casos novos (7): 3 de `SafeRound` (não finitos; equivalência exata com `BigDecimal(String)` para
+Casos novos (10): 3 de `SafeRound` (não finitos; equivalência exata com `BigDecimal(String)` para
 double e float em 5 escalas × 8 modos), 4 de custo de atributo (equivalência com a fórmula original
 em 11 conjuntos de atributos × modos 0–4; ×1000 acima do teto `int`; soma grande; guardas
-originais). O verificador ganhou 1 checagem por classe de HUD ("custo formatado em `long`"), o que
-leva 46→49 no JRMCore e 10→11 em NPCDBC e DBC.
+originais) e 3 de paridade GUI×cobrança. O verificador ganhou 1 checagem por classe de HUD ("custo
+formatado em `long`") + 2 de paridade (`attrCstLong` e `spendAttrUpgrade` usam `AttributeCost.total`),
+o que leva 46→51 no JRMCore e 10→11 em NPCDBC e DBC.
 
 Casos removidos: as **7** entradas de `round` que existiam (todas sobre o **stub**; eram 3
-comportamentos, alguns repetidos). Entraram 7: 3 de `SafeRound` + 4 de custo. Por isso o total fica
-em **85** (78 casos que não eram de `round` + 7), e não em 78 + 7 − 5.
+comportamentos, alguns repetidos). Entraram 10: 3 de `SafeRound` + 4 de custo + 3 de paridade
+GUI×cobrança. Por isso o total fica em **88** (78 casos que não eram de `round` + 10).
 
 ### 10.2 Bytecode efetivamente distribuído
 
@@ -499,7 +502,29 @@ nessa classe. O array de entrada difere (cliente × NBT), o que está registrado
 
 `0` referências a `S1DPacketEntityEffect` nos três JARs (reconferido nesta build).
 
-### 10.3 Migração/persistência (cópia, sem tocar no original)
+### 10.3 Paridade GUI × cobrança (teste novo, sem depender de validação visual)
+
+`GuiChargeParityTest` chama as **mesmas duas entradas do jogo** — `TpAccess.attrCstLong` (a tela) e
+`AttributeCost.total` (o valor que `TpAccess.spendAttrUpgrade` desconta) — com o mesmo array e o mesmo
+modo (`b = atributo + modo*6`, servidor faz `b/6`), aplica o valor num `TpStore` real e confere o saldo.
+A configuração do JRMCore é injetada por `AttributeCost.setConfig`, porque o valor por ponto só existe
+em jogo; a implementação executada é a mesma do JAR.
+
+| Cenário | Config | Resultado |
+|---|---|---|
+| 4 conjuntos de atributos × modos 0–3, saldo 5.000.000.000 | homologação (multi 0,75 / atcm 0,5 / min 16 / start 140) | `mostrado == descontado`, saldo = antes − mostrado |
+| ×1000 acima de 2.147.483.647 | mesma config, `Attribute Cost multiplier` = 1000,0 (máximo documentado) | mostrado = descontado = **135.499.500.000**; espelho `int` satura em 2.147.483.647 (o valor que a build antiga mostrava) |
+| modo desconhecido (9) | homologação | os dois lados usam o multiplicador padrão 1; paridade mantida |
+
+Com a config de homologação, ×1000 fica em ~67,7 milhões (abaixo do teto `int`) — por isso o caso
+acima do teto usa uma configuração legal e extrema do próprio mod, e não um número inventado.
+
+A igualdade não depende do teste “torcer” para os dois lados: o bytecode final mostra uma única
+referência a custo no `handleUpgrade` (`attrCstLong`, 314), uma única cobrança (`spendAttrUpgrade`,
+407) e o verificador confirma que `attrCstLong` e `spendAttrUpgrade` chamam `AttributeCost.total`.
+O que continua não coberto é a **fonte do array** (cliente × NBT do servidor) — ver R19.
+
+### 10.4 Migração/persistência (cópia, sem tocar no original)
 
 `PlayerdataMigration --in <cópia> --out <saída> --apply`:
 
@@ -510,7 +535,7 @@ resumo: arquivos=2 migrados=0 valor_alterado=1 ignorados=0 falhas=0
 
 SHA-256 da origem conferido antes/depois: **idêntico** (2/2 OK).
 
-### 10.4 Itens que continuam NÃO EXECUTADOS
+### 10.5 Itens que continuam NÃO EXECUTADOS
 
 | Item | Motivo |
 |---|---|

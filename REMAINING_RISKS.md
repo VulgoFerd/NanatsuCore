@@ -128,6 +128,11 @@ Estado depois da revisão: **todo** sítio que imprime custo de upgrade usa `att
 As chamadas `attrCst([II)I` restantes (2 em `JRMCoreGuiScreen`, 1 em `StatSheetGui`) guardam o valor
 em `int` apenas para lógica (estado de botão / comparação com o saldo) e não imprimem nada.
 
+**O que já está provado:** para a mesma entrada, o número formatado e o valor descontado são o mesmo
+`long` — `GuiChargeParityTest` chama `TpAccess.attrCstLong` e `AttributeCost.total`, aplica o débito num
+`TpStore` real e confere o saldo, inclusive ×1000 acima de 2.147.483.647 (135.499.500.000). O
+verificador confirma que as duas entradas chamam `AttributeCost.total`.
+
 **O que não está provado:** que o número na tela seja exatamente o número descontado, porque a
 entrada não é a mesma. A tela calcula `attrCstLong(JRMCoreH.PlyrAttrbts, modoCliente)`; o servidor
 calcula `attrCstLong(JGPlayerMP.getAttributes(), pacote/6)`. Fórmula, modo e função são iguais — o

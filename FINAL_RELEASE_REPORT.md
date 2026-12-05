@@ -17,7 +17,7 @@ estrutural, migração em cópia de playerdata. **Sem sessão in-game nesta roda
 | `src/patcher/java/bigtp/patcher/TpPatcher.java` | `patchRoundMethods`, `retargetCostReads` | O "fix" anterior existia só no stub/teste; nada mudava no JAR; e 2 sítios de custo impresso ainda usavam `append(int)` | Reescreve o corpo real de `JRMCoreH.round(DII)D`/`(FII)F` e converte os 4 sítios de impressão de custo (`numSep` e `append`) para `attrCstLong` |
 | `src/patcher/java/bigtp/patcher/TpVerifier.java` | 4 checagens novas | Verificador não olhava `round` | Falha o build se o patch não estiver no bytecode |
 | `src/stubs/java/JinRyuu/JRMCore/JRMCoreH.java` | `round`, `checkLimit` | Stub simulava uma correção que não existia no produto | Deixa de fingir; testes passaram a rodar sobre o JAR real |
-| `tests/java/bigtp/tests/{AttributeCostTests,RoundBytecodeTest}.java` | — | Cobertura | Testes comparativos e execução do bytecode distribuído |
+| `tests/java/bigtp/tests/{AttributeCostTests,GuiChargeParityTest,RoundBytecodeTest}.java` | — | Cobertura | Testes comparativos, paridade GUI×cobrança e execução do bytecode distribuído |
 | `tests/java/bigtp/tests/RoundCrashFixTest.java`, `TestRunner.java`, `tools/build.sh` | — | — | Casos novos; etapa 8/8 roda o probe no JAR em staging |
 
 Nenhum sistema já validado foi reescrito: persistência 64 bits, espelho `int`, protocolo BTP2 v2,
@@ -76,6 +76,19 @@ Para o mesmo array os dois números são idênticos por construção (uma única
 `AttributeCostTests`); em jogo a igualdade depende da sincronização, não verificada
 (`REMAINING_RISKS.md` R19).
 
+**Teste de paridade (novo).** `GuiChargeParityTest` chama as duas entradas reais —
+`TpAccess.attrCstLong` (tela) e `AttributeCost.total` (o que `spendAttrUpgrade` desconta) — com o mesmo
+array e modo, debita num `TpStore` real e compara:
+
+| Cenário | Resultado |
+|---|---|
+| 4 conjuntos × modos 0–3, saldo 5e9, config de homologação | mostrado == descontado, saldo exato |
+| ×1000 acima de 2.147.483.647 (`Attribute Cost multiplier` = 1000,0, máximo documentado) | mostrado = descontado = 135.499.500.000; espelho `int` satura em 2.147.483.647 |
+| modo desconhecido (9) | multiplicador padrão 1 nos dois lados |
+
+Com a config de homologação ×1000 chega a ~67,7 milhões; acima do teto `int` só com uma configuração
+extrema e legal do mod, que é a usada no teste.
+
 ## C. JRMCoreH.round()
 
 - **Situação original:** `new BigDecimal(Double.toString(v)).setScale(s,m).doubleValue()`.
@@ -104,7 +117,7 @@ public static double round(double, int, int);
 | Componente | Estado | Base |
 |---|---|---|
 | Dragon Block C 1.4.85 | **Comprovado (offline)** | 0 referências a chave de TP; só a leitura de exibição muda; verificador 10/10 |
-| JRMCore 1.3.51 | **Comprovado (offline)** | 7 classes com a chave, todas no patch set; verificador 49/49; bytecode de `round` e dos 4 sítios de custo inspecionado |
+| JRMCore 1.3.51 | **Comprovado (offline)** | 7 classes com a chave, todas no patch set; verificador 51/51; bytecode de `round`, dos 4 sítios de custo e das 2 entradas de preço inspecionado |
 | NPCDBC 1.2.1-hotfix1 | **Comprovado com ressalva** | escrita redirecionada para o shim; `DBCData.TP` continua `int` (espelho saturado) |
 | Ars Magica 2 | **Presumido com base forte, não provado em runtime** | mesmo JAR (SHA `be425660…`) nos dois lados, mesmo coremod `AM2PreloaderContainer` → `BytecodeTransformers`; guardas avaliam igual. Falta ver a linha de transformação no log do servidor com efeito aplicado |
 | CustomNPCs 1.11.1 | Parcial | `setTP` de script inerte (documentado) |
@@ -133,11 +146,13 @@ public static double round(double, int, int);
 
 | Teste | Resultado |
 |---|---|
-| Suíte offline (85 casos distintos, `-Xverify:all`) + 1 caso isolado do log + 6 verificações do probe de `round` | **APROVADO** |
+| Suíte offline (88 casos distintos, `-Xverify:all`) + 1 caso isolado do log + 6 verificações do probe de `round` | **APROVADO** |
+| Paridade GUI×cobrança, inclusive ×1000 > 2.147.483.647 | **APROVADO** |
 | `AttributeCostTests` (4 casos comparativos) | **APROVADO** |
+| `GuiChargeParityTest` (3 casos; GUI × débito, ×1000 > 2^31) | **APROVADO** |
 | `RoundCrashFixTest` (3 casos de equivalência) | **APROVADO** |
 | `RoundBytecodeTest` no JAR gerado (5 valores + 1 no original) | **APROVADO** |
-| Verificador estrutural 49/11/11 | **APROVADO** |
+| Verificador estrutural 51/11/11 | **APROVADO** |
 | Migração em cópia (2 arquivos, `4294970330` preservado, origem intacta) | **APROVADO** |
 | Build limpo + hashes | **APROVADO** |
 | Abrir tela de status com TP > 2,1 bi sem crash | **NÃO EXECUTADO** (sem cliente) |
@@ -154,8 +169,8 @@ Gerados em `BIGTP_REBUILD/dist/`:
 
 | Arquivo | Bytes | SHA-256 |
 |---|---:|---|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.582.829 | `7d6067e7d0f0a722036e11d0f22e9f123ea3ec04f9a2afb69beb2e8d08df5775` |
-| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.160.192 | `6159bb24e308095ebca816dccf4b59022c4d80d99ff9609ded7498b44eccb402` |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.582.928 | `ba14cbf6c0d80a3195bdce6b131fcc67d9e0eb5d1950884d79ae744faa336198` |
+| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.160.291 | `ad395c0429a244f810102bd5451014f512102a6b7a91ac6d963155fbf5156dff` |
 | `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | 15.177.093 | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` |
 
 JRMCore e NPCDBC carregam as mesmas 20 classes `bigtp/core/*` (protocolo 2); Dragon Block C não
@@ -168,7 +183,8 @@ referencia o runtime (só a leitura de exibição). Nenhum JAR de instância foi
 O que está comprovado: a fórmula de custo voltou a ser a do JRMCore (teste comparativo contra
 transcrição do bytecode), o `round` distribuído é o corrigido (bytecode do JAR gerado + execução
 real do método + o JAR original comprovadamente falhando), o custo exibido e o descontado usam a
-mesma função, o mesmo modo e a mesma fórmula de 64 bits (a origem do array difere — ver R19), a
+mesma função, o mesmo modo e a mesma fórmula de 64 bits — e `GuiChargeParityTest` compara os dois
+valores e o débito real, inclusive acima de 2,1 bilhões (a origem do array difere — ver R19) —, a
 persistência/migração continua íntegra e o conjunto de JARs é consistente
 e verificável.
 

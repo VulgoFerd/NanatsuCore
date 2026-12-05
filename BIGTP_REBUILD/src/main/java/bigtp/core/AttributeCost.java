@@ -41,7 +41,7 @@ public final class AttributeCost {
     }
 
     /** Runtime configuration: the live JRMCore values, read on every call. */
-    private static final Config LIVE = new Config() {
+    private static final Config JRMCORE = new Config() {
         @Override
         public int maxTP() {
             return JinRyuu.JRMCore.JRMCoreH.getMaxTP();
@@ -63,12 +63,31 @@ public final class AttributeCost {
         }
     };
 
+    /**
+     * Source used by the runtime entry point.
+     *
+     * <p>Never replaced in production: {@link #setConfig} exists so an offline test can run the same
+     * two entry points the game uses ({@code TpAccess.attrCstLong} and the cost inside
+     * {@code TpAccess.spendAttrUpgrade}) against a fixed configuration.
+     */
+    private static Config live = JRMCORE;
+
     private AttributeCost() {
     }
 
+    /** Current configuration source; used by tests to save and restore it. */
+    public static Config config() {
+        return live;
+    }
+
+    /** Replaces the configuration source; {@code null} restores the JRMCore values. */
+    public static void setConfig(Config config) {
+        live = config == null ? JRMCORE : config;
+    }
+
     /** Exact 64-bit cost of an attribute upgrade (mode 0..3 = 1/10/100/1000 points). */
-    static long total(int[] attrs, int mode) {
-        return total(attrs, mode, LIVE);
+    public static long total(int[] attrs, int mode) {
+        return total(attrs, mode, live);
     }
 
     /** Same formula against an explicit configuration; used by the comparative tests. */

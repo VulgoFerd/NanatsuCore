@@ -171,6 +171,15 @@ public final class TpVerifier implements Opcodes {
         check("SafeRound is packaged", entries.containsKey(TpPatcher.ROUND + ".class"),
                 TpPatcher.ROUND + ".class");
 
+        // GUI and charge must price through the same 64-bit function.
+        ClassNode access = node(entries, TpPatcher.ACCESS);
+        check("TpAccess.attrCstLong prices through AttributeCost.total",
+                countCalls(find(access, "attrCstLong", "([II)J"), "bigtp/core/AttributeCost", "total") == 1,
+                "AttributeCost.total");
+        check("TpAccess.spendAttrUpgrade charges AttributeCost.total",
+                countCalls(find(access, "spendAttrUpgrade", "(L" + TpPatcher.PLAYER + ";[II)V"),
+                        "bigtp/core/AttributeCost", "total") == 1, "AttributeCost.total");
+
         ClassNode pacHanC = node(entries, "JinRyuu/JRMCore/JRMCorePacHanC");
         check("JRMCorePacHanC has handleStats2L",
                 find(pacHanC, "handleStats2L", "(JIB[IL" + TpPatcher.PLAYER + ";)V") != null, "method");

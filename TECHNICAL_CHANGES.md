@@ -350,7 +350,7 @@ public static double round(double, int, int);
    6: dreturn
 ```
 
-`TpVerifier` (49 checagens no JRMCore) confirma que os dois métodos chamam `SafeRound`, que não
+`TpVerifier` (51 checagens no JRMCore) confirma que os dois métodos chamam `SafeRound`, que não
 sobrou `BigDecimal.<init>(String)`/`Double.toString` neles e que `SafeRound.class` está no JAR.
 `RoundBytecodeTest` extrai o método **do JAR gerado**, carrega num classloader isolado e verifica
 `+Inf → +Inf`, `NaN → NaN`, `1234.567 → 1234.57`, `1.0E7 → 1.0E7`, `4294970330 → 4294970330`; no JAR
@@ -398,16 +398,41 @@ formata com `attrCstLong(PlyrAttrbts, modo)`. O que **difere na origem** é o ar
 Portanto os números coincidem enquanto o cliente estiver sincronizado; isso não foi verificado em
 jogo. Registrado em `REMAINING_RISKS.md` R19.
 
-### 8.4 Arquivos alterados
+### 8.4 C12 — teste de paridade GUI × cobrança (novo)
+
+A paridade deixou de depender de olhar a tela. `GuiChargeParityTest` chama as duas entradas reais do
+JAR — `TpAccess.attrCstLong` (o que a GUI formata) e `AttributeCost.total` (a primeira instrução de
+`TpAccess.spendAttrUpgrade`, que é quem desconta) — com o mesmo array e o mesmo modo que o clique
+envia, e aplica o resultado a um `TpStore` real:
+
+```text
+TpStore.write(tag, 5_000_000_000L);
+TpStore.spend(tag, AttributeCost.total(attrs, modo));
+assert mostrado == descontado;
+assert TpStore.read(tag) == 5_000_000_000L - mostrado;
+```
+
+Casos: 4 conjuntos de atributos × modos 0–3 na config de homologação; modo desconhecido (9); e ×1000
+acima de 2.147.483.647 com `Attribute Cost multiplier` = 1000,0 (máximo documentado) — custo
+**135.499.500.000**, com o espelho `int` saturando em 2.147.483.647, que é exatamente o que a build
+antiga imprimia. Com a config de homologação ×1000 chega a ~67,7 milhões, então o caso acima do teto
+precisa de uma configuração extrema e legal do mod; não é um número inventado.
+
+Para rodar sem Minecraft, `AttributeCost` ganhou `setConfig`/`config` (o runtime usa os valores do
+JRMCore; o setter nunca é chamado em produção) e o verificador ganhou 2 checagens de que
+`attrCstLong` e `spendAttrUpgrade` chamam `AttributeCost.total`.
+
+### 8.5 Arquivos alterados
 
 | Arquivo | Ação |
 |---|---|
 | `src/main/java/bigtp/core/AttributeCost.java` | reescrito com a fórmula original e soma 64 bits |
 | `src/main/java/bigtp/core/SafeRound.java` | criado |
 | `src/patcher/java/bigtp/patcher/TpPatcher.java` | `patchRoundMethods`, `retargetCostReads` |
-| `src/patcher/java/bigtp/patcher/TpVerifier.java` | 4 checagens de `round` + 1 por classe de HUD (custo formatado em `long`) |
+| `src/patcher/java/bigtp/patcher/TpVerifier.java` | 4 checagens de `round` + 1 por classe de HUD (custo em `long`) + 2 de paridade de preço |
 | `src/stubs/java/JinRyuu/JRMCore/JRMCoreH.java` | `round` deixou de fingir a correção; `checkLimit` |
 | `tests/java/bigtp/tests/AttributeCostTests.java` | criado (4 casos) |
+| `tests/java/bigtp/tests/GuiChargeParityTest.java` | criado (3 casos; GUI × cobrança em 64 bits) |
 | `tests/java/bigtp/tests/RoundCrashFixTest.java` | reescrito (3 casos, sem stub) |
 | `tests/java/bigtp/tests/RoundBytecodeTest.java` | criado (JAR real) |
 | `tests/java/bigtp/tests/TestRunner.java` | casos novos |
