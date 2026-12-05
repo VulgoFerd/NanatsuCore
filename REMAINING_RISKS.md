@@ -33,10 +33,25 @@ diferente em cada lado** — e o AM2 usado neste projeto (`am25_nocofh.jar`) dec
 `FMLCorePlugin: net.tclproject.mysteriumlib.asm.fixes.MysteriumPatchesF`, que **não** é o coremod do
 AM2 original.
 
-**Estado:** NÃO VERIFICADO. **Fechamento:** (1) mesmo SHA-256 do JAR AM2 nos dois lados; (2) com um
-efeito de poção aplicado, a linha `Altering definition of
-net.minecraft.network.play.server.S1DPacketEntityEffect` no log do servidor; (3) linha presente nos
-**dois** lados ou em **nenhum**. Detalhe em `COMPATIBILITY_MATRIX.md` §4.
+**Estado da rodada 4 (2026-12-05): PRIMEIRA CHECAGEM FECHADA, restam as duas de runtime.**
+
+- (1) **Mesmo arquivo nos dois lados — confirmado.** `nntdarkmp_testD/mods/Ars-Magica-2-Mod-1.7.10.jar`
+  (cliente) e `AUDITORIA_DBC/HOMOLOG_SINGLE_PLAYER/mods/Ars-Magica-2-Mod-1.7.10.jar` (servidor) têm o
+  mesmo SHA-256 `be425660daa136a83c5c736544862507e2d153464a4b0bca72315f91a7f369df`. Os dois declaram
+  `FMLCorePlugin: am2.preloader.AM2PreloaderContainer`, que registra
+  `{AccessTransformers, BytecodeTransformers}`; `BytecodeTransformers` é quem reescreve
+  `S1DPacketEntityEffect` (`readByte→readInt`, `writeByte→writeInt`), com guarda
+  `AM2PreloaderContainer.foundDragonAPI`.
+- **Consequência:** a hipótese "artefato AM2 diferente em cada lado" **não se aplica** a este par de
+  instâncias. Com o mesmo JAR e nenhum arquivo `*dragonapi*` em `mods/`, os dois guardas avaliam
+  igual, então a transformação é simétrica por construção.
+- (2) e (3) continuam pendentes: exigem um efeito de poção aplicado com cliente conectado para ver a
+  linha `Core: Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect` no log
+  do servidor. Sem display/sessão, não há como produzi-la aqui.
+- O artefato `am25_nocofh.jar` (SHA `e68c59ad…`, coremod `MysteriumPatchesF`) **não** é o usado por
+  essas instâncias; ele pertence a `AUDITORIA_DBC/AM25_NOCoFH_Server/`.
+
+Detalhe em `COMPATIBILITY_MATRIX.md` §4.
 
 ### R2 — Recompensa de TP: a origem do valor (ALTO → MÉDIO, reformulado)
 
@@ -105,6 +120,21 @@ que reescreve uma classe de rede vanilla, e o faz por nome de arquivo/diretório
 mesmo tempo. Registrar o SHA-256 do JAR AM2 junto com o dos três JARs do BigTP.
 
 ---
+
+### R19 — custo de upgrade em telas que guardam `int` (BAIXO)
+
+O custo exibido é 64 bits onde a tela formata por `numSep` (`JRMCoreGuiScreen`, `StatSheetGui`).
+Sítios que guardam o custo em `int` (habilitação de botão, `StringBuilder.append(int)`) continuam
+lendo o espelho saturado em `Integer.MAX_VALUE`. Efeito prático: com TP > 2,147 bi, o botão continua
+habilitado (espelho do saldo e espelho do custo saturam no mesmo valor) e o débito é feito em 64 bits
+pelo `handleUpgrade`; apenas o número em si pode aparecer como 2.147.483.647 nessas telas. Não há
+perda nem desconto errado.
+
+### R20 — nenhuma validação in-game desta build (MÉDIO)
+
+A build de 2026-12-05 tem prova de bytecode e de fórmula offline, mas **não rodou em jogo**: abrir a
+tela de status com TP > 2,1 bi, comprar 1/10/100/1000 pontos, reconectar e conferir persistência
+continuam pendentes. Ver `TEST_RESULTS.md` §10.
 
 ## 2. Não testados (ambiente)
 

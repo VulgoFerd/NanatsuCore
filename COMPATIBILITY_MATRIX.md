@@ -135,7 +135,19 @@ Nenhum JAR do NanatsuCore toca `S1DPacketEntityEffect` (0 referências nos três
 
 ### 4.5 Veredito e fechamento
 
-**NÃO VERIFICADO.** Três checagens fecham o item, todas de uma linha:
+**Atualização 2026-12-05 — checagem 1 fechada.** O cliente (`nntdarkmp_testD/mods/`) e o servidor de
+homologação (`AUDITORIA_DBC/HOMOLOG_SINGLE_PLAYER/mods/`) usam o **mesmo arquivo**
+`Ars-Magica-2-Mod-1.7.10.jar`, SHA-256
+`be425660daa136a83c5c736544862507e2d153464a4b0bca72315f91a7f369df`, coremod
+`am2.preloader.AM2PreloaderContainer` registrando `am2.preloader.BytecodeTransformers`. Como o
+artefato é idêntico e nenhum arquivo `*dragonapi*` existe em `mods/`, os guardas
+(`AM2PreloaderContainer.foundDragonAPI`) avaliam igual nos dois lados: a transformação de
+`S1DPacketEntityEffect` é simétrica por construção. A hipótese de "AM2 diferente por lado" não se
+aplica a este par. (O `am25_nocofh.jar`, SHA `e68c59ad…`, coremod `MysteriumPatchesF`, é outro
+artefato, de outra instância.)
+
+Continua **NÃO VERIFICADO no runtime**: falta ver a linha de transformação no log do servidor com um
+efeito aplicado. As checagens que faltam:
 
 1. **Mesmo AM2 nos dois lados:** comparar o SHA-256 do JAR AM2 em `mods/` do cliente e do servidor.
    Diferente → é a causa; igualar os arquivos.

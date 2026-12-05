@@ -273,3 +273,108 @@ do ganho aceito. Total 78.
 | `HOMOLOGATION_SINGLE_PLAYER.md` | criado (roteiro de 1 jogador, nada executado em jogo) |
 
 Nada em `originals/`, `mods/`, `dist/` além do rebuild, ou nos saves foi alterado.
+
+---
+
+## 8. Rodada 4 — economia dos atributos, round real e custo exibido (2026-12-05)
+
+### 8.1 C9 — `AttributeCost` não preservava a fórmula do JRMCore (crítico)
+
+**Problema.** `AttributeCost.total` fazia `perPoint * quantidadeDeAtributosPositivos`, o que não tem
+relação com a economia original: o custo de subir 1.000 pontos era tratado como "1000 × número de
+atributos > 0". O custo exibido e o custo descontado divergiam do jogo original.
+
+**Fórmula original (extraída do bytecode de `JRMCoreH` 1.3.51).**
+
+```text
+attributeCostAboveLimit(attrs):            // soma float, índice 0..5
+    sum = 0
+    for i in 0..5:
+        if AttributeUpgradeCost_AttributeMulti[i] > 0:
+            sum += attrs[i] * AttributeUpgradeCost_AttributeMulti[i]
+            if sum >= getMaxTP() or sum <= 0: return getMaxTP()
+    return (int) sum
+
+attrCst(int[] attrs, int mode):            // ponto de entrada do GUI e do handleUpgrade
+    return attrCst(attributeCostAboveLimit(attrs), mode)
+
+attrCst(int value, int mode):
+    if value >= getMaxTP() or value <= 0: return mode != 0 ? 0 : getMaxTP()
+    total = 0; mult = attributeMultiplier(mode)      // 1, 10, 100, 1000
+    for i in 0..mult-1:
+        step = attrCst(value); value++
+        if step == 0: return 0
+        total += step
+    return (total <= 0 || total > getMaxTP()) ? 0 : total
+
+attrCst(int value):                        // custo de UM ponto
+    if value >= checkLimit() * 6: return 0
+    a = (int)(value * JRMCoreConfig.atcm)
+    b = max(0, AttributeUpgradeCost_StartMinus - value)
+    c = clamp(a - b, AttributeUpgradeCost_Min, getMaxTP())
+```
+
+**Correção.** `AttributeCost` reproduz a fórmula acima. O valor por ponto continua vindo do método
+original (`JRMCoreH.attrCst(int)`), e a configuração (`getMaxTP`, `attributeMultiplier`,
+`attributeCostAboveLimit`) é lida da classe original em runtime. A única diferença é a soma: feita
+em `long` e sem o corte `total > getMaxTP() → 0`, que era a consequência do `int` de 32 bits e é
+exatamente o que impedia o botão ×1000 de funcionar.
+
+**Evidência.** 4 testes comparativos (`AttributeCostTests`) contra uma transcrição literal do
+bytecode, com a configuração real do servidor de homologação (`Attribute Maximum` 30000,
+`Attribute Multi` 0,75, `Minimum` 16, `Start Minus` 140, `atcm` 0,5), modos 0–4 e valores até o
+teto de atributo: resultados idênticos dentro do intervalo `int`; acima do teto antigo, a soma exata.
+
+### 8.2 C10 — `JRMCoreH.round` agora é corrigido no bytecode distribuído
+
+**Causa raiz (confirmada no JAR original, não em stub).** `StatSheetGui.func_73876_c` calcula
+`Math.max(attr, attrs[2]) / attrs[2]`; com `attrs[2] == 0` o resultado é `Infinity`/`NaN`. O corpo
+original de `round(double,int,int)` é `new BigDecimal(Double.toString(v)).setScale(s,i).doubleValue()`
+e `new BigDecimal(String)` recusa `"Infinity"`/`"NaN"` → `NumberFormatException`. O crash de
+2026-12-04 tem exatamente essa pilha. (A hipótese antiga de "notação científica a partir de 1e7"
+estava errada: `BigDecimal(String)` aceita `1.0E7`.)
+
+**Correção.** `TpPatcher.patchRoundMethods` substitui o corpo de `round(DII)D` e `round(FII)F` por uma
+chamada a `bigtp.core.SafeRound`, que devolve o valor intacto para não finitos e usa exatamente o
+mesmo `BigDecimal(Double.toString(v)).setScale(s,m)` para todo valor finito. As sobrecargas de 2
+argumentos só delegam e herdam a correção.
+
+**Evidência no JAR final.**
+
+```text
+public static double round(double, int, int);
+   0: dload_0
+   1: iload_2
+   2: iload_3
+   3: invokestatic  bigtp/core/SafeRound.round:(DII)D
+   6: dreturn
+```
+
+`TpVerifier` (46 checagens no JRMCore) confirma que os dois métodos chamam `SafeRound`, que não
+sobrou `BigDecimal.<init>(String)`/`Double.toString` neles e que `SafeRound.class` está no JAR.
+`RoundBytecodeTest` extrai o método **do JAR gerado**, carrega num classloader isolado e verifica
+`+Inf → +Inf`, `NaN → NaN`, `1234.567 → 1234.57`, `1.0E7 → 1.0E7`, `4294970330 → 4294970330`; no JAR
+original o mesmo método lança `NumberFormatException` para `+Inf`.
+
+### 8.3 C11 — custo exibido em 64 bits onde a tela formata por `numSep`
+
+Os sítios `INVOKESTATIC JRMCoreH.attrCst:([II)I; I2L; numSep(J)` em `JRMCoreGuiScreen` e
+`StatSheetGui` passam a chamar `TpAccess.attrCstLong:([II)J` sem o alargamento (mesmo tipo na pilha,
+frames preservados). Assim o número impresso é o mesmo que `handleUpgrade` desconta. Sítios que
+guardam o custo num `int` (estado de botão, `append(int)`) continuam no espelho saturado —
+documentado em `REMAINING_RISKS.md` R19.
+
+### 8.4 Arquivos alterados
+
+| Arquivo | Ação |
+|---|---|
+| `src/main/java/bigtp/core/AttributeCost.java` | reescrito com a fórmula original e soma 64 bits |
+| `src/main/java/bigtp/core/SafeRound.java` | criado |
+| `src/patcher/java/bigtp/patcher/TpPatcher.java` | `patchRoundMethods`, `retargetCostReads` |
+| `src/patcher/java/bigtp/patcher/TpVerifier.java` | 4 checagens de `round` |
+| `src/stubs/java/JinRyuu/JRMCore/JRMCoreH.java` | `round` deixou de fingir a correção; `checkLimit` |
+| `tests/java/bigtp/tests/AttributeCostTests.java` | criado (4 casos) |
+| `tests/java/bigtp/tests/RoundCrashFixTest.java` | reescrito (3 casos, sem stub) |
+| `tests/java/bigtp/tests/RoundBytecodeTest.java` | criado (JAR real) |
+| `tests/java/bigtp/tests/TestRunner.java` | casos novos |
+| `tools/build.sh` | etapa 8/8 roda `RoundBytecodeTest` no JAR em staging |

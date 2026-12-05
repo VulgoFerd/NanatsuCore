@@ -426,4 +426,72 @@ verde **no nível de logs**.
 - Subir o cliente TestPlayer com o launcher do computador (ou script de boot) conectando ao `localhost:25566`, confirmar login, e então rodar 3.1/3.4/3.5/4.2/4.3 + conferência visual HUD; registrar os resultados reais.
 
 ---
-(atualizado 2026-12-04T23:57 BRT)
+
+## 10. Rodada 4 — economia, round no bytecode real e custo exibido (2026-12-05)
+
+### 10.1 Testes automatizados (todos executados)
+
+`bash tools/build.sh` → `EXIT=0`
+
+```text
+PASSED: 85      FAILED: 0        (suíte offline, com -Xverify:all)
+=== 46 passed, 0 failed ===      (verificador JRMCore — era 42)
+=== 10 passed, 0 failed ===      (verificador NPCDBC)
+=== 10 passed, 0 failed ===      (verificador DBC)
+PASS patched: round(+Inf,2,4) = Infinity
+PASS patched: round(NaN,1,4) = NaN
+PASS patched: round(1234.567,2,1) = 1234.57
+PASS patched: round(1.0E7,0,4) = 1.0E7
+PASS patched: round(4294970330.0,2,4) = 4.29497033E9
+PASS stock: round(+Inf) throws java.lang.NumberFormatException
+=== round bytecode: OK ===
+```
+
+Casos novos (7): 3 de `SafeRound` (não finitos; equivalência exata com `BigDecimal(String)` para
+double e float em 5 escalas × 8 modos), 4 de custo de atributo (equivalência com a fórmula original
+em 11 conjuntos de atributos × modos 0–4; ×1000 acima do teto `int`; soma grande; guardas
+originais). Casos removidos: os 5 que testavam o **stub** de `round` — substituídos pelos testes
+acima, que rodam sobre o bytecode do JAR gerado.
+
+### 10.2 Bytecode efetivamente distribuído
+
+```text
+public static double round(double, int, int);
+   0: dload_0 ; 1: iload_2 ; 2: iload_3
+   3: invokestatic bigtp/core/SafeRound.round:(DII)D
+   6: dreturn
+
+public static int attrCst(int[], int);
+   0: aload_0 ; 1: iload_1
+   2: invokestatic bigtp/core/TpAccess.attrCstLong:([II)J
+   5: invokestatic bigtp/core/TpAccess.mirror:(J)I
+   8: ireturn
+```
+
+`0` referências a `S1DPacketEntityEffect` nos três JARs (reconferido nesta build).
+
+### 10.3 Migração/persistência (cópia, sem tocar no original)
+
+`PlayerdataMigration --in <cópia> --out <saída> --apply`:
+
+```text
+bb77495a-…: jrmcTpint 2147483647 / jrmcTpL 4294970330 -> 4294970330
+resumo: arquivos=2 migrados=0 valor_alterado=1 ignorados=0 falhas=0
+```
+
+SHA-256 da origem conferido antes/depois: **idêntico** (2/2 OK).
+
+### 10.4 Itens que continuam NÃO EXECUTADOS
+
+| Item | Motivo |
+|---|---|
+| Abrir a tela de status com TP > 2,1 bi sem crash | exige cliente conectado |
+| Comprar 1/10/100/1000 pontos pela GUI e conferir o débito | idem |
+| Conferência visual da HUD/status | idem |
+| Ver a transformação do AM2 no log do servidor com efeito aplicado | exige jogador com efeito |
+| Login/logout/reconexão/salvamento em jogo | exige sessão |
+
+Nenhum desses itens é declarado aprovado por ausência de teste.
+
+---
+(atualizado 2026-12-05)

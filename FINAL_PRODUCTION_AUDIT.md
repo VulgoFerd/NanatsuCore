@@ -13,6 +13,14 @@ de produção foi substituído; nenhum save original foi tocado.
 
 # ⚠️ APROVADO COM RESSALVAS — para homologação
 
+> **Atualização 2026-12-05 (rodada 4).** Esta seção é o histórico da rodada 3. O parecer vigente
+> está em `FINAL_RELEASE_REPORT.md`. Resumo do que mudou: (a) a fórmula de custo de atributo foi
+> reconstruída a partir do bytecode original e validada por teste comparativo — a implementação
+> anterior estava errada; (b) `JRMCoreH.round` agora é reescrito no bytecode **distribuído**, com
+> prova extraída do JAR gerado, e a causa raiz do crash foi corrigida (divisão por zero → `Infinity`,
+> não notação científica); (c) o AM2 foi confirmado como o **mesmo arquivo** nos dois lados, o que
+> elimina a hipótese de artefato assimétrico; (d) continua sem validação in-game.
+
 O que está comprovado nesta rodada: persistência de 64 bits com o INT apenas como espelho, migração
 executada sobre cópia de playerdata real (5 arquivos, 1 com saldo acima de 32 bits), versionamento e
 validação do protocolo de rede **incluindo frame truncado depois do cabeçalho**, origem
