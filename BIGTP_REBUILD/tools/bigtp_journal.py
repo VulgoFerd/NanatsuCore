@@ -348,267 +348,158 @@ def migrate_old_ledger(world_arg):
 
 # ---------- recovery ----------
 
-def recover_pending(world_arg, apply_prepare_fn=None, apply_restore_fn=None):
-    """Reconcilia transacoes nao-COMMITTED. Retorna lista de txids tratados."""
-    # apply_* sao callables opcionais injetados pelos scripts para re-aplicar.
+def recover_pending(world_arg):
+    """Reconcilia transacoes nao-COMMITTED no arquivo de estado (ledger).
+
+    Sem journals separados: o proprio ledger e a fonte de verdade.
+    Retorna lista de txids tratados.
+    """
     treated = []
-    for j in list_journals(world_arg):
-        state = j.get("state")
+    ledger_path = os.path.join(backup_root(world_arg), LEDGER_NAME)
+    try:
+        ledger = load_ledger(ledger_path)
+    except Exception:
+        return treated
+    data_dir = None
+    try:
+        data_dir = playerdata_dir(world_arg)
+    except Exception:
+        data_dir = None
+
+    changed = False
+    for name, entry in list((ledger.get("files") or {}).items()):
+        if not isinstance(entry, dict):
+            continue
+        state = entry.get("state")
         if state == "COMMITTED":
-            # Durante a janela stock, o jogo pode modificar legitimamente o
-            # playerdata (ganhos/gastos de TP, outros campos). O hash completo
-            # do prepare NAO e mais condicao de bloqueio: alteracoes legitimas
-            # sao esperadas. Mantemos os hashes como evidencia/historico.
-            # Apenas estados estruturalmente invalidos (NBT corrompido,
-            # autoridade LONG inesperada, arquivo ausente, persisted ausente)
-            # sao marcados SUSPECT, para evitar duplicacao/perda de TP.
-            fname = j.get("file")
-            if fname:
-                # se ja restaurado, o hash do prepare esta obsoleto (ignorar)
-                try:
-                    ledger_path = os.path.join(backup_root(world_arg), LEDGER_NAME)
-                    ledger = load_ledger(ledger_path)
-                    entry = ledger.get("files", {}).get(fname, {})
-                    if entry.get("restored"):
-                        continue
-                except Exception:
-                    pass
-                data_dir = playerdata_dir(world_arg)
-                path = os.path.join(data_dir, fname)
-                if not os.path.isfile(path):
-                    j["state"] = "SUSPECT"
-                    j["reason"] = "playerdata ausente"
-                    write_journal(world_arg, j)
-                    try:
-                        ledger_path = os.path.join(backup_root(world_arg), LEDGER_NAME)
-                        ledger = load_ledger(ledger_path)
-                        if fname in ledger.get("files", {}):
-                            ledger["files"][fname]["state"] = "SUSPECT"
-                            save_ledger(ledger_path, ledger)
-                    except Exception:
-                        pass
-                    treated.append(j.get("txid"))
-                    continue
-                suspect_reason = None
-                try:
-                    import bigtp_nbt as _nbt
-                    _rn, _rnode = _nbt.load(path)
-                    _persisted = _nbt.player_persisted(_rnode)
-                    if _persisted is None:
-                        suspect_reason = "ForgeData/PlayerPersisted ausente (estrutura invalida)"
-                    else:
-                        _authority, _mirror = _nbt.read_tp(_persisted)
-                        if _authority is not None:
-                            suspect_reason = (
-                                "autoridade LONG inesperada durante janela stock "
-                                "(authority=%r)" % (_authority,))
-                except Exception as _e:
-                    suspect_reason = "NBT corrompido: %s" % _e
-                if suspect_reason:
-                    j["state"] = "SUSPECT"
-                    j["reason"] = suspect_reason
-                    write_journal(world_arg, j)
-                    try:
-                        ledger_path = os.path.join(backup_root(world_arg), LEDGER_NAME)
-                        ledger = load_ledger(ledger_path)
-                        if fname in ledger.get("files", {}):
-                            ledger["files"][fname]["state"] = "SUSPECT"
-                            save_ledger(ledger_path, ledger)
-                    except Exception:
-                        pass
-                    treated.append(j.get("txid"))
-            continue
-        # ABORTED e SUSPECT nao sao reaplicados automaticamente: exigem
-        # intervencao manual (ou reexecucao explicita do script).
-        if state in ("ABORTED", "SUSPECT"):
-            treated.append(j.get("txid"))
-            continue
-        txid = j.get("txid")
-        op = j.get("op")
-        fname = j.get("file")
-        # tenta re-aplicar ou abortar
-        if op == "prepare":
-            treated.append(_recover_prepare(world_arg, j))
-        elif op == "restore":
-            treated.append(_recover_restore(world_arg, j))
-        else:
-            # desconhecido: marca SUSPECT
-            j["state"] = "SUSPECT"
-            write_journal(world_arg, j)
-            treated.append(txid)
-    return treated
-
-
-def _recover_prepare(world_arg, j):
-    if j.get("state") in ("ABORTED", "SUSPECT"):
-        return j.get("txid")
-    txid = j["txid"]
-    fname = j["file"]
-    data_dir = playerdata_dir(world_arg)
-    broot = backup_root(world_arg)
-    path = os.path.join(data_dir, fname)
-    backup_path = os.path.join(broot, fname)
-    ledger_path = os.path.join(broot, LEDGER_NAME)
-
-    # valida backup
-    if not os.path.isfile(backup_path):
-        j["state"] = "SUSPECT"
-        j["reason"] = "backup ausente"
-        write_journal(world_arg, j)
-        return txid
-
-    # hash do backup
-    recorded_backup_hash = (j.get("hashes") or {}).get("backup")
-    if recorded_backup_hash and sha256_file(backup_path) != recorded_backup_hash:
-        j["state"] = "SUSPECT"
-        j["reason"] = "hash do backup divergente"
-        write_journal(world_arg, j)
-        return txid
-
-    mirror_after = j.get("mirror_after")
-    mirror_before = j.get("mirror_before")
-    authority_before = j.get("authority_before")
-
-    # le NBT atual
-    try:
-        import bigtp_nbt as nbt
-        root_name, root_node = nbt.load(path)
-        persisted = nbt.player_persisted(root_node)
-        authority, mirror = nbt.read_tp(persisted) if persisted is not None else (None, None)
-    except Exception as e:
-        j["state"] = "SUSPECT"
-        j["reason"] = "erro ao ler playerdata: %s" % e
-        write_journal(world_arg, j)
-        return txid
-
-    # caso 1: NBT ja reflete o prepare (sem autoridade, mirror == mirror_after)
-    if authority is None and mirror == mirror_after:
-        # completa
-        _commit_prepare(world_arg, j, path, None)
-        return txid
-
-    # caso 2: NBT ainda no estado original (autoridade presente, mirror == mirror_before)
-    if authority == authority_before and mirror == mirror_before:
-        # re-aplica
-        try:
-            persisted["jrmcTpint"] = (3, mirror_after)  # TAG_INT=3
-            persisted.pop("jrmcTpL", None)
-            persisted.pop("jrmcTplong", None)
-            nbt.atomic_save(path, root_name, root_node)
-            # verifica
-            rn2, rn2node = nbt.load(path)
-            p2 = nbt.player_persisted(rn2node)
-            a2, m2 = nbt.read_tp(p2)
-            if a2 is None and m2 == mirror_after:
-                _commit_prepare(world_arg, j, path, sha256_file(path))
-                return txid
-            raise InconsistentState("verificacao pos-reaplicacao falhou")
-        except Exception as e:
-            # aborta: restaura backup
+            # check estrutural durante janela stock
+            if data_dir is None:
+                continue
+            path = os.path.join(data_dir, name)
+            if not os.path.isfile(path):
+                entry["state"] = "SUSPECT"
+                entry["reason"] = "playerdata ausente"
+                ledger["files"][name] = entry
+                changed = True
+                treated.append(entry.get("txid"))
+                continue
+            suspect_reason = None
             try:
-                import shutil
-                shutil.copy2(backup_path, path)
-            except Exception:
-                pass
-            j["state"] = "ABORTED"
-            j["reason"] = "falha ao re-aplicar: %s" % e
-            write_journal(world_arg, j)
-            return txid
-
-    # caso 3: estado inesperado
-    j["state"] = "SUSPECT"
-    j["reason"] = "playerdata divergente (authority=%r, mirror=%r)" % (authority, mirror)
-    write_journal(world_arg, j)
-    return txid
-
-
-def _commit_prepare(world_arg, j, path, modified_hash):
-    import bigtp_nbt as nbt
-    broot = backup_root(world_arg)
-    ledger_path = os.path.join(broot, LEDGER_NAME)
-    ledger = load_ledger(ledger_path)
-    fname = j["file"]
-    entry = ledger["files"].get(fname, {})
-    entry.update({
-        "txid": j["txid"],
-        "state": "COMMITTED",
-        "authority_before": j.get("authority_before"),
-        "mirror_before": j.get("mirror_before"),
-        "mirror_after": j.get("mirror_after"),
-        "excess": j.get("excess"),
-        "prepared": True,
-        "prepared_at": entry.get("prepared_at") or j.get("created_at"),
-        "hashes": {
-            "original": (j.get("hashes") or {}).get("original"),
-            "backup": (j.get("hashes") or {}).get("backup"),
-            "modified": modified_hash if modified_hash else sha256_file(path),
-        },
-    })
-    ledger["files"][fname] = entry
-    save_ledger(ledger_path, ledger)
-    j["state"] = "COMMITTED"
-    if modified_hash:
-        j.setdefault("hashes", {})["modified"] = modified_hash
-    write_journal(world_arg, j)
-
-
-def _recover_restore(world_arg, j):
-    if j.get("state") in ("ABORTED", "SUSPECT"):
-        return j.get("txid")
-    txid = j["txid"]
-    fname = j["file"]
-    data_dir = playerdata_dir(world_arg)
-    broot = backup_root(world_arg)
-    path = os.path.join(data_dir, fname)
-    ledger_path = os.path.join(broot, LEDGER_NAME)
-
-    try:
-        import bigtp_nbt as nbt
-        root_name, root_node = nbt.load(path)
-        persisted = nbt.player_persisted(root_node)
-        authority, mirror = nbt.read_tp(persisted) if persisted is not None else (None, None)
-    except Exception as e:
-        j["state"] = "SUSPECT"
-        j["reason"] = "erro ao ler playerdata: %s" % e
-        write_journal(world_arg, j)
-        return txid
-
-    excess = j.get("excess", 0)
-    balance_before = j.get("balance_before")
-    balance_after = j.get("balance_after")
-
-    # se ja esta no estado restaurado (authority == balance_after) -> commit
-    if balance_after is not None and authority == balance_after:
-        _commit_restore(world_arg, j, path)
-        return txid
-
-    # se authority ainda nao tem o excesso (balance_before) -> re-aplica
-    if balance_before is not None and authority == balance_before:
+                import bigtp_nbt as _nbt
+                _rn, _rnode = _nbt.load(path)
+                _pp = _nbt.player_persisted(_rnode)
+                if _pp is None:
+                    suspect_reason = "ForgeData/PlayerPersisted ausente"
+                else:
+                    _auth, _mirror = _nbt.read_tp(_pp)
+                    if _auth is not None and not entry.get("restored"):
+                        suspect_reason = "autoridade LONG inesperada (authority=%r)" % (_auth,)
+            except Exception as _e:
+                suspect_reason = "NBT corrompido: %s" % _e
+            if suspect_reason:
+                entry["state"] = "SUSPECT"
+                entry["reason"] = suspect_reason
+                ledger["files"][name] = entry
+                changed = True
+                treated.append(entry.get("txid"))
+            continue
+        if state in ("ABORTED", "SUSPECT"):
+            treated.append(entry.get("txid"))
+            continue
+        # PREPARED ou desconhecido: reconciliar com NBT
+        if data_dir is None:
+            continue
+        path = os.path.join(data_dir, name)
+        if not os.path.isfile(path):
+            entry["state"] = "SUSPECT"
+            entry["reason"] = "playerdata ausente"
+            ledger["files"][name] = entry
+            changed = True
+            treated.append(entry.get("txid"))
+            continue
         try:
-            new_balance = authority + excess
-            if new_balance > 9223372036854775807:
-                new_balance = 9223372036854775807
-            persisted["jrmcTpL"] = (4, new_balance)  # TAG_LONG=4
-            persisted["jrmcTpint"] = (3, min(new_balance, 2147483647))
-            nbt.atomic_save(path, root_name, root_node)
-            rn2, rn2node = nbt.load(path)
-            p2 = nbt.player_persisted(rn2node)
-            a2, _ = nbt.read_tp(p2)
-            if a2 == new_balance:
-                j["balance_after"] = new_balance
-                _commit_restore(world_arg, j, path)
-                return txid
-            raise InconsistentState("verificacao pos-restauracao falhou")
-        except Exception as e:
-            j["state"] = "ABORTED"
-            j["reason"] = "falha ao re-aplicar restore: %s" % e
-            write_journal(world_arg, j)
-            return txid
+            import bigtp_nbt as _nbt
+            _rn, _rnode = _nbt.load(path)
+            _pp = _nbt.player_persisted(_rnode)
+            if _pp is None:
+                raise ValueError("sem persisted")
+            _auth, _mirror = _nbt.read_tp(_pp)
+        except Exception as _e:
+            entry["state"] = "SUSPECT"
+            entry["reason"] = "erro ao ler playerdata: %s" % _e
+            ledger["files"][name] = entry
+            changed = True
+            treated.append(entry.get("txid"))
+            continue
 
-    j["state"] = "SUSPECT"
-    j["reason"] = "playerdata divergente (authority=%r)" % (authority,)
-    write_journal(world_arg, j)
-    return txid
+        mirror_after = entry.get("mirror_after")
+        authority_before = entry.get("authority_before")
+        mirror_before = entry.get("mirror_before")
+        excess = entry.get("excess") or 0
+
+        # prepare: NBT ja reflete prepare (sem autoridade, mirror==mirror_after)
+        if entry.get("prepared") or state in ("PREPARED",):
+            if _auth is None and _mirror == mirror_after:
+                entry["state"] = "COMMITTED"
+                entry["prepared"] = True
+                ledger["files"][name] = entry
+                changed = True
+                treated.append(entry.get("txid"))
+                continue
+            # NBT ainda original (autoridade presente, mirror==mirror_before)
+            if _auth == authority_before and _mirror == mirror_before:
+                try:
+                    _pp["jrmcTpint"] = (3, mirror_after)
+                    _pp.pop("jrmcTpL", None)
+                    _pp.pop("jrmcTplong", None)
+                    _nbt.atomic_save(path, _rn, _rnode)
+                    _rn2, _rn2node = _nbt.load(path)
+                    _p2 = _nbt.player_persisted(_rn2node)
+                    _a2, _m2 = _nbt.read_tp(_p2)
+                    if _a2 is None and _m2 == mirror_after:
+                        entry["state"] = "COMMITTED"
+                        entry["prepared"] = True
+                        ledger["files"][name] = entry
+                        changed = True
+                        treated.append(entry.get("txid"))
+                        continue
+                    raise ValueError("verificacao pos-reaplicacao falhou")
+                except Exception as _e:
+                    # restaura backup se existir
+                    backup_path = os.path.join(backup_root(world_arg), name)
+                    if os.path.isfile(backup_path):
+                        import shutil
+                        try:
+                            shutil.copy2(backup_path, path)
+                        except Exception:
+                            pass
+                    entry["state"] = "ABORTED"
+                    entry["reason"] = "falha ao re-aplicar: %s" % _e
+                    ledger["files"][name] = entry
+                    changed = True
+                    treated.append(entry.get("txid"))
+                    continue
+            # restore: autoridade ja == balance_after
+            if entry.get("restored"):
+                balance_after = entry.get("balance_after")
+                if balance_after is not None and _auth == balance_after:
+                    entry["state"] = "COMMITTED"
+                    ledger["files"][name] = entry
+                    changed = True
+                    treated.append(entry.get("txid"))
+                    continue
+            # estado inesperado
+            entry["state"] = "SUSPECT"
+            entry["reason"] = "playerdata divergente (authority=%r, mirror=%r)" % (_auth, _mirror)
+            ledger["files"][name] = entry
+            changed = True
+            treated.append(entry.get("txid"))
+            continue
+        treated.append(entry.get("txid"))
+
+    if changed:
+        save_ledger(ledger_path, ledger)
+    return treated
 
 
 def verify_world(world_arg):
@@ -714,97 +605,6 @@ def verify_world(world_arg):
     return (len(issues) == 0, issues)
 
 
-def status_world(world_arg):
-    """Resumo do estado de rollback de um mundo (somente leitura)."""
-    broot = backup_root(world_arg)
-    ledger_path = os.path.join(broot, LEDGER_NAME)
-    ledger = None
-    try:
-        if os.path.isfile(ledger_path):
-            ledger = load_ledger(ledger_path)
-    except Exception:
-        ledger = None
-    journals = []
-    try:
-        journals = list_journals(world_arg)
-    except Exception:
-        journals = []
-    counts = {"PREPARED": 0, "COMMITTED": 0, "ABORTED": 0, "SUSPECT": 0, "UNKNOWN": 0}
-    files = []
-    if ledger is not None:
-        for name, entry in sorted((ledger.get("files") or {}).items()):
-            st = entry.get("state", "UNKNOWN")
-            counts[st] = counts.get(st, 0) + 1
-            files.append({
-                "name": name,
-                "state": st,
-                "prepared": bool(entry.get("prepared")),
-                "restored": bool(entry.get("restored")),
-                "excess": entry.get("excess"),
-            })
-    pending = [j for j in journals if j.get("state") != "COMMITTED"]
-    suspect_files = [f["name"] for f in files if f["state"] == "SUSPECT"]
-    return {
-        "world": os.path.abspath(world_arg),
-        "backup_root": broot,
-        "ledger_exists": os.path.isfile(ledger_path),
-        "counts": counts,
-        "files": files,
-        "journals_total": len(journals),
-        "journals_pending": len(pending),
-        "suspect_files": suspect_files,
-        "lock_exists": os.path.isfile(lock_path(world_arg)),
-    }
-
-
-def explain_tx(world_arg, txid):
-    """Explica uma transacao (journal) em texto legivel. Somente leitura."""
-    # procura journal direto
-    j = read_journal(world_arg, txid)
-    if j is None:
-        # busca por txid em todos os journals
-        for cand in list_journals(world_arg):
-            if cand.get("txid") == txid:
-                j = cand
-                break
-    lines = []
-    if j is None:
-        lines.append("journal nao encontrado para txid=%s" % txid)
-        # tenta no ledger
-        broot = backup_root(world_arg)
-        ledger_path = os.path.join(broot, LEDGER_NAME)
-        if os.path.isfile(ledger_path):
-            try:
-                ledger = load_ledger(ledger_path)
-                for name, entry in (ledger.get("files") or {}).items():
-                    if entry.get("txid") == txid or entry.get("txid_restore") == txid or entry.get("txid_prepare") == txid:
-                        lines.append("ledger entry %s: %s" % (name, json.dumps(entry, indent=2)))
-            except Exception as e:
-                lines.append("erro ao ler ledger: %s" % e)
-        return "\n".join(lines)
-    lines.append("txid: %s" % j.get("txid"))
-    lines.append("op: %s" % j.get("op"))
-    lines.append("file: %s" % j.get("file"))
-    lines.append("state: %s" % j.get("state"))
-    if j.get("reason"):
-        lines.append("reason: %s" % j.get("reason"))
-    if j.get("created_at"):
-        lines.append("created_at: %s" % j.get("created_at"))
-    if j.get("updated_at"):
-        lines.append("updated_at: %s" % j.get("updated_at"))
-    if j.get("committed_at"):
-        lines.append("committed_at: %s" % j.get("committed_at"))
-    for k in ("txid_prepare", "excess", "balance_before", "balance_after",
-              "mirror_before", "mirror_after", "authority_before"):
-        if k in j and j.get(k) is not None:
-            lines.append("%s: %s" % (k, j.get(k)))
-    if j.get("hashes"):
-        lines.append("hashes:")
-        for hk, hv in (j.get("hashes") or {}).items():
-            lines.append("  %s: %s" % (hk, hv))
-    return "\n".join(lines)
-
-
 def schema_probe(world_arg):
     """Detecta incompatibilidade de esquema NBT (campos TP ausentes/renomeados).
 
@@ -844,39 +644,6 @@ def schema_probe(world_arg):
         except Exception as e:
             issues.append("%s: erro ao ler NBT: %s" % (fn, e))
     return issues
-
-
-def export_backup(world_arg, dest):
-    """Exporta o diretorio de backup para `dest` com manifesto de hashes."""
-    import shutil
-    broot = backup_root(world_arg)
-    if not os.path.isdir(broot):
-        raise RollbackError("backup inexistente: %s" % broot)
-    os.makedirs(dest, exist_ok=True)
-    # copia conteudo
-    for item in os.listdir(broot):
-        src = os.path.join(broot, item)
-        dst = os.path.join(dest, item)
-        if os.path.isdir(src):
-            if os.path.exists(dst):
-                shutil.rmtree(dst)
-            shutil.copytree(src, dst)
-        else:
-            shutil.copy2(src, dst)
-    # manifesto
-    manifest = {"world": os.path.abspath(world_arg),
-                "exported_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                "files": {}}
-    for root, _, files in os.walk(dest):
-        for f in files:
-            if f == "manifest.json":
-                continue
-            fp = os.path.join(root, f)
-            rel = os.path.relpath(fp, dest)
-            manifest["files"][rel] = sha256_file(fp)
-    atomic_write_text(os.path.join(dest, "manifest.json"),
-                      json.dumps(manifest, indent=2, sort_keys=True) + "\n")
-    return manifest
 
 
 def _commit_restore(world_arg, j, path):
