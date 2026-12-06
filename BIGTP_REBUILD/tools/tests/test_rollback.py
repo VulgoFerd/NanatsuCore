@@ -981,5 +981,80 @@ class TestChaos(unittest.TestCase):
         self.assertEqual(issues, [])
 
 
+# ---------- Atomic mid-loop fault injection ----------
+
+class TestAtomicMidLoop(TestChaos):
+    """Injecao de falha no meio do loop em modo atomico."""
+
+    def test_atomic_reverts_all_on_midloop_invalid_mirror(self):
+        # a.dat e b.dat validos; c.dat invalido (mirror ausente) -> falha no meio
+        rp.prepare_world(self.world)
+        pdata = os.path.join(self.world, "playerdata")
+        # invalida c.dat
+        import bigtp_nbt as n
+        path_c = os.path.join(pdata, "c.dat")
+        rn, node = n.load(path_c)
+        pp = n.player_persisted(node)
+        pp.pop("jrmcTpint", None)
+        n.atomic_save(path_c, rn, node)
+
+        try:
+            rr.restore_world(self.world, atomic=True)
+        except Exception:
+            pass
+
+        # todos os arquivos devem estar revertidos (nenhum restaurado)
+        for nm in self.names:
+            p = os.path.join(pdata, nm)
+            a, m = read_tp(p)
+            self.assertIsNone(a, "%s: autoridade presente apos revert" % nm)
+        # ledger: nenhum restored=True
+        ledger = jn.load_ledger(os.path.join(jn.backup_root(self.world), jn.LEDGER_NAME))
+        for nm in self.names:
+            e = ledger["files"].get(nm, {})
+            self.assertFalse(e.get("restored"), "%s: ledger diz restored" % nm)
+            self.assertNotEqual(e.get("state"), "COMMITTED", "%s: ledger COMMITTED" % nm)
+        # invariante por arquivo: authority presente <=> restored=True
+        self._assert_no_partial_or_mixed(self.world)
+
+    def test_atomic_reverts_completed_on_fault_injection(self):
+        # injeta falha em after_nbt_write: dispara no primeiro arquivo processado
+        rp.prepare_world(self.world)
+        jn.set_fault_stage("after_nbt_write")
+        try:
+            rr.restore_world(self.world, atomic=True)
+        except Exception:
+            pass
+        jn.set_fault_stage(None)
+        # nenhum arquivo deve ter sido restaurado parcialmente
+        pdata = os.path.join(self.world, "playerdata")
+        for nm in self.names:
+            p = os.path.join(pdata, nm)
+            a, m = read_tp(p)
+            # ou totalmente preparado (sem authority) - fault no primeiro arquivo
+            self.assertIsNone(a, "%s: authority presente apos fault" % nm)
+        ledger = jn.load_ledger(os.path.join(jn.backup_root(self.world), jn.LEDGER_NAME))
+        for nm in self.names:
+            e = ledger["files"].get(nm, {})
+            self.assertFalse(e.get("restored"), "%s: restored=True apos fault" % nm)
+        self._assert_no_partial_or_mixed(self.world)
+
+    def _assert_no_partial_or_mixed(self, world):
+        pdata = os.path.join(world, "playerdata")
+        ledger = jn.load_ledger(os.path.join(jn.backup_root(world), jn.LEDGER_NAME))
+        for nm in os.listdir(pdata):
+            if not nm.endswith(".dat"):
+                continue
+            p = os.path.join(pdata, nm)
+            a, m = read_tp(p)
+            e = ledger["files"].get(nm, {})
+            restored = bool(e.get("restored"))
+            if a is not None:
+                self.assertTrue(restored, "%s: authority presente mas ledger nao restored" % nm)
+                self.assertEqual(e.get("state"), "COMMITTED", "%s: authority presente mas state!=COMMITTED" % nm)
+            else:
+                self.assertFalse(restored, "%s: authority ausente mas ledger restored" % nm)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
