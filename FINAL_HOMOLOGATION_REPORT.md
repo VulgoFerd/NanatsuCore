@@ -114,7 +114,7 @@ não em texto de HUD.
 | C.13 | comando `/jrmctp` | **APROVADO** | uso, ganho, gasto e limite exibidos corretamente (`Maximum TP is 9.223.372.036.854.775.807`) |
 | C.14 | tela de status / atributos 1/10/100/1000 | **NÃO EXECUTADO** | exige abrir a GUI e clicar; o ambiente não recebe entrada sintética (regra do projeto) |
 | C.15 | compra de técnica | **NÃO EXECUTADO** | depende da árvore de técnicas (GUI) |
-| C.16 | HUD | **NÃO EXECUTADO (visual)** | não foi possível ler a tela; o campo que a alimenta (`jrmcTpint`) é INT e satura em 2.147.483.647 |
+| C.16 | HUD | **APROVADO (2026-12-06)** | o responsável confirmou a HUD exibindo o saldo alto por extenso em jogo (a HUD lê `curTPLong`). Continua valendo que `jrmcTpint` é INT e satura em 2.147.483.647 — telas que leiam só esse espelho mostram o teto |
 | C.17 | migração de dados antigos | **NÃO EXECUTADO** nesta rodada | já coberta offline (§E) |
 
 ### C.18 Anomalia de 1.939.110 TP — CAUSA CONFIRMADA (não é perda)
@@ -271,7 +271,7 @@ mostram no intervalo `01:55–02:05`:
 | Tela de status sem crash | **NÃO EXECUTADO** |
 | Compra de atributos 1/10/100/1000 pela GUI e custo = débito | **NÃO EXECUTADO** (provado no bytecode: `GuiChargeParityTest` 3 casos ×1000 = 135.499.500.000, verificador 55/55) |
 | Compra de técnica | **NÃO EXECUTADO** |
-| HUD (leitura visual e valores altos) | **NÃO EXECUTADO**; componente INT identificado (`jrmcTpint`) |
+| HUD com saldo alto (leitura visual) | **APROVADO (2026-12-06)** — saldo alto exibido por extenso; o espelho `jrmcTpint` continua INT e satuável, limitação válida para telas que leiam só ele |
 | Migração de playerdata antiga | **NÃO EXECUTADO** nesta rodada (já validada offline em rodada anterior) |
 | Teste de carga multiplayer | **NÃO APLICÁVEL** (fora de escopo por instrução) |
 
@@ -288,8 +288,9 @@ Nenhum outro defeito reproduzível foi encontrado nos três JARs.
 
 ### F.2 Limitações conhecidas
 
-1. `jrmcTpint` é `int` e satura em 2.147.483.647; qualquer tela/HUD que leia esse campo mostra o
-   teto, não o saldo real (o saldo real está em `jrmcTpL`).
+1. `jrmcTpint` é `int` e satura em 2.147.483.647; qualquer tela que leia esse campo mostra o teto,
+   não o saldo real (o saldo real está em `jrmcTpL`). A HUD foi confirmada em 2026-12-06 exibindo o
+   saldo alto por extenso (lê `curTPLong`); a saturação afeta só telas que leiam o espelho.
 2. AM2 não registra `AccessTransformers` (`AM2_at.cfg` ausente no JAR).
 3. `NPCDBCLateMixins` rejeitado como plugin de mixin pelo unimixins 0.8.5 (mixins carregam via
    GTNHMixins).
@@ -298,8 +299,9 @@ Nenhum outro defeito reproduzível foi encontrado nos três JARs.
 
 ### F.3 Testes não realizados
 
-- Tela de status, compra de atributos nos quatro modos, compra de técnica, HUD e qualquer leitura
-  visual: exigem entrada de mouse/teclado ou observação de tela, proibidas nesta sessão.
+- Tela de status, compra de atributos nos quatro modos, compra de técnica e qualquer leitura
+  visual: exigem entrada de mouse/teclado ou observação de tela, proibidas nesta sessão. (A HUD foi
+  conferida manualmente pelo responsável em 2026-12-06 — §C.16.)
 - Migração de playerdata real nesta build (coberta offline antes).
 - Modpack completo de 34 mods (o par testado tem 10 JARs no servidor e 11 no cliente).
 
@@ -316,8 +318,9 @@ Nenhum outro defeito reproduzível foi encontrado nos três JARs.
    (regra do projeto proíbe entrada sintética). O que existe é prova de bytecode
    (`GuiChargeParityTest`, 3 casos × 1000 = 135.499.500.000) e o mecanismo de cobrança via
    `spendAttrUpgrade` → `AttributeCost.total`, exercitado indiretamente pelo probe `-Dbigtp.attrprobe`.
-5. HUD não validado visualmente; o componente INT (`jrmcTpint`) satura em 2.147.483.647 e é a fonte
-   do espelho, não da autoridade.
+5. HUD validada em 2026-12-06 com saldo alto por extenso. O componente INT (`jrmcTpint`) continua
+   saturando em 2.147.483.647 e é a fonte do espelho, não da autoridade — só telas que leiam apenas
+   esse espelho mostram o teto.
 
 ---
 
@@ -375,13 +378,14 @@ Nenhum outro defeito reproduzível foi encontrado nos três JARs.
 - O defeito confirmado de `/jrmctp` (§C.6) foi **corrigido** nesta rodada (§H.1): gasto acima do
   saldo não altera o saldo nem imprime sucesso. A queda de 1.939.110 TP foi **explicada** (§C.18,
   §H.2) como compra legítima de atributo, não perda; lag excluído por experimento.
-- **Não** é APROVADO pleno porque a etapa que o próprio enunciado chama de mais importante — tela de
-  status, compra de atributos nos modos 1/10/100/1000 e HUD — não pôde ser executada: exige abrir a
-  GUI e clicar, e esta sessão não usa entrada sintética no computador do usuário. O que existe para
-  ela é prova de bytecode (custo exibido = custo descontado, `GuiChargeParityTest`) e o mecanismo de
-  cobrança (`spendAttrUpgrade` → `AttributeCost.total`).
-- Também permanece a limitação do HUD: `jrmcTpint` é INT e satura em 2.147.483.647; o saldo real está
-  em `jrmcTpL`, mas interfaces que leiam apenas o espelho mostram o teto.
+- A HUD com saldo alto foi **confirmada em jogo em 2026-12-06**: o saldo aparece por extenso. A
+  limitação do espelho continua documentada: `jrmcTpint` é INT e satura em 2.147.483.647; telas que
+  leiam apenas esse campo mostram o teto, embora o saldo real esteja em `jrmcTpL`.
+- **Não** é APROVADO pleno porque a tela de status e a compra de atributos nos modos 1/10/100/1000
+  pela GUI não puderam ser executadas nesta sessão: exigem abrir a GUI e clicar, e esta sessão não
+  usa entrada sintética no computador do usuário. O que existe para ela é prova de bytecode (custo
+  exibido = custo descontado, `GuiChargeParityTest`) e o mecanismo de cobrança
+  (`spendAttrUpgrade` → `AttributeCost.total`).
 - As magias do AM2 foram **conjuradas em jogo** em 2026-12-06 (§D.3.1), sem erro de pacote, crash ou
   desconexão; o AM2 não loga conjurações, então a prova é a sessão assistida + os efeitos
   observáveis. O que segue não coberto é a repetição com os JARs novos (`cb18…`/`bb7f…`) e o modpack

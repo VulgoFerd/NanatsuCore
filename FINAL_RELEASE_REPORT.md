@@ -157,7 +157,7 @@ public static double round(double, int, int);
 | Build limpo + hashes | **APROVADO** |
 | Abrir tela de status com TP > 2,1 bi sem crash | **NÃO EXECUTADO** (sem cliente) |
 | Compra 1/10/100/1000 pela GUI e débito | **NÃO EXECUTADO** |
-| Conferência visual da HUD | **NÃO EXECUTADO** |
+| Conferência visual da HUD | **APROVADO** (2026-12-06: saldo alto por extenso; espelho `jrmcTpint` continua INT) |
 | Custo mostrado = custo descontado em jogo | **NÃO EXECUTADO** (no bytecode a fórmula e o modo são os mesmos; o array vem de lados diferentes) |
 | Login/logout/reconexão/salvamento em jogo | **NÃO EXECUTADO** |
 | Transformação AM2 no log do servidor | **APROVADO** (servidor + cliente, 2026-12-05) |

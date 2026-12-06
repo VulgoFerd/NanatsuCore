@@ -255,7 +255,9 @@ aberta, sem alteração de código por suspeita.
 
 ## 9. Pendências que dependem de validação manual
 
-- HUD visual com saldo acima de 2^31 (o campo `curTPLong` é long; o espelho `jrmcTpint` satura).
+- ~~HUD visual com saldo acima de 2^31~~ — **confirmada em 2026-12-06**: saldo alto exibido por
+  extenso (a HUD lê `curTPLong`); o espelho `jrmcTpint` continua INT e satuável em telas que leiam
+  só ele.
 - Compra de técnica pela árvore de técnicas.
 - ~~Magia do AM2 conjurada~~ — **executada em 2026-12-06** (§6); falta repetir com os JARs novos.
 - Efeito do AM2 visível na tela (o AM2 não loga o efeito recebido; conferência manual).
@@ -263,8 +265,8 @@ aberta, sem alteração de código por suspeita.
 - Ver na tela a mensagem de “saldo insuficiente” do `/jrmctp` (implementada e testada offline).
 
 O responsável já executou, nesta sessão, as compras de atributos 1/10/100/1000 e as compras de
-skill/level-up; os débitos de atributo estão comprovados no log (§7). A conferência visual do HUD
-e da técnica continua sendo manual.
+skill/level-up; os débitos de atributo estão comprovados no log (§7). A conferência visual da HUD
+foi feita em 2026-12-06 (saldo alto por extenso); a da técnica continua manual.
 
 ---
 
@@ -288,6 +290,6 @@ quebrado.
 O caso relatado do `/jrmctp` foi explicado por evidência de log e **não** é perda de TP. Não há
 defeito confirmado em aberto nos três JARs.
 
-Permanecem ressalvas explicitamente documentadas: validação visual manual (HUD/técnica/AM2),
-repetição dos testes AM2 com os JARs novos e modpack completo não executado. O aviso de saldo insuficiente está implementado e coberto por
+Permanecem ressalvas explicitamente documentadas: validação visual manual (técnica, AM2 e telas que
+leiam só o espelho INT), repetição dos testes AM2 com os JARs novos e modpack completo não executado. O aviso de saldo insuficiente está implementado e coberto por
 testes offline; falta apenas vê-lo na tela em uma sessão humana.

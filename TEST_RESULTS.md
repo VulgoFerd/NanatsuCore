@@ -541,7 +541,8 @@ SHA-256 da origem conferido antes/depois: **idêntico** (2/2 OK).
 |---|---|
 | Abrir a tela de status com TP > 2,1 bi sem crash | exige cliente conectado |
 | Comprar 1/10/100/1000 pontos pela GUI e conferir o débito | idem |
-| Conferência visual da HUD/status | idem |
+| ~~Conferência visual da HUD~~ | **executada em 2026-12-06** — saldo alto exibido por extenso; o espelho `jrmcTpint` (INT) continua saturando em telas que leiam só ele |
+| Conferência visual da tela de status | exige abrir a GUI |
 | Ver em jogo que o custo mostrado é o mesmo que foi descontado | idem; depende da sincronização `PlyrAttrbts` (cliente) × NBT (servidor) |
 | ~~Ver a transformação do AM2 no log do servidor~~ | **executado em 2026-12-05** — ver §10.6 |
 | Login/logout/reconexão/salvamento em jogo | exige sessão |
