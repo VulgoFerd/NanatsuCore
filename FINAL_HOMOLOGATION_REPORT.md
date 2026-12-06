@@ -1,6 +1,7 @@
 # Homologação final da build de produção — NanatsuCore (Minecraft 1.7.10)
 
-Data: 2026-12-05 · Ambiente: servidor dedicado + cliente reais, 1 jogador · Autor: agente (Freebuff)
+Data: 2026-12-05 (rodada inicial) · rodada definitiva em 2026-12-06 (§I) · Ambiente: servidor dedicado +
+cliente reais, 1 jogador · Autor: agente (Freebuff)
 
 Este relatório registra **somente o que foi executado**. Nenhum item não executado aparece como
 aprovado.
@@ -11,12 +12,15 @@ aprovado.
 
 ### A.1 Commit
 
-- Fonte original desta build: commit `8a4b636` (`test(bigtp): prova que a GUI mostra exatamente o que o
-  handleUpgrade desconta`).
-- Commit-base dos JARs homologados até 2026-12-05: **`16ee67d`** (`fix(bigtp): /jrmctp no longer
-  reports success on over-spend; close homologation`).
-- Auditoria corretiva de 2026-12-06: ver `FINAL_TECHNICAL_CLOSURE.md`. O patcher foi endurecido e,
-  em seguida, recebeu o aviso de saldo insuficiente; os JARs foram regerados nesta rodada.
+- **Commit de fonte dos JARs finais:** `244439e` (`feat(bigtp): tell the player when /jrmctp refuses
+  an over-balance spend`) — `BIGTP_REBUILD/src` não mudou depois dele (§I.1 e
+  `FINAL_TECHNICAL_CLOSURE.md` §5).
+- **Commit usado para gerar os JARs:** `2cc34db` (HEAD na execução do `build.sh`).
+- **Base anterior, de 2026-12-05:** `16ee67d` (`fix(bigtp): /jrmctp no longer reports success on
+  over-spend; close homologation`), que já trazia o guard de gasto, mas não o aviso ao jogador.
+  A diferença de `16ee67d` para `244439e` é o que separa os JARs de 2026-12-05 dos finais.
+- `8a4b636` é o commit que introduziu o teste de paridade da GUI (`GuiChargeParityTest`), citado em
+  §F.4 — não é o commit de fonte dos artefatos.
 
 ### A.2 Os três JARs efetivamente usados
 
@@ -270,7 +274,7 @@ mostram no intervalo `01:55–02:05`:
 | `/jrmctp` (uso, limites) | **APROVADO** |
 | Transformação AM2 no servidor e no cliente | **APROVADO** |
 | Aplicação de efeito com jogador conectado, sem erro de pacote | **APROVADO** |
-| Efeito visível na tela / sincronização visual | **APROVADO por evidência de cliente (2026-12-06)** — 14 eventos `arsmagica2:misc.event.mana_shield_block` durante o buff ativo, sem exceção (o AM2 não loga a conjuração) |
+| Efeito do AM2 em execução no cliente (buff ativo) | **APROVADO por evidência de cliente (2026-12-06)** — 14 eventos `arsmagica2:misc.event.mana_shield_block` durante o buff, sem exceção. Isto prova efeito **ativo no cliente**, não confirmação visual de tela: essa leitura segue sendo observação humana e o AM2 não loga a conjuração (§D.3) |
 | Tela de status sem crash | **APROVADO (2026-12-06)** — tela aberta em jogo, HUD atualizou os valores a cada compra, sem crash |
 | Compra de atributos 1/10/100/1000 pela GUI e custo = débito | **APROVADO (2026-12-06)** — os quatro modos comprados na GUI; `bigtp-debug.log` registra `ATTR spend mode=0..3` com débito exato e cadeia `before`→`after` contínua (§I.4) |
 | Compra de técnica | **APROVADO (2026-12-06)** — níveis comprados pela aba Skills da ficha (tecla `V`), em duas rodadas: 117.350 + 154.400 TP debitados por `SKILLSYNC`, 19 skills em `jrmcSSlts` e playerdata final em `jrmcTpL = 2996220978` (§I.4, §I.5) |
