@@ -25,7 +25,6 @@ def _find_prepare_entry(ledger, name):
 
 
 def _validate_mirror(persisted):
-    """Retorna (ok, mirror, node) validando jrmcTpint (TAG_INT, nao-negativo)."""
     if not isinstance(persisted, dict):
         return False, None, None
     node = persisted.get("jrmcTpint")
@@ -44,15 +43,11 @@ def restore_world(world_arg, dry_run=False):
         raise jn.RollbackError("ledger nao encontrado em %s (rode rollback_prepare.py antes)" % ledger_path)
 
     if dry_run:
-        try:
-            jn.recover_pending(world_arg)
-        except Exception:
-            pass
         ledger = jn.load_ledger(ledger_path)
         pendings = [e for e in (ledger.get("files") or {}).values()
                     if e.get("state") not in ("COMMITTED", None)]
         if pendings:
-            print("dry-run: transacao pendente detectada; execute sem --dry-run para recuperar")
+            print("dry-run: transacao pendente detectada; execute em modo normal para recuperar")
             return
         restored = 0
         for name, entry in sorted(ledger["files"].items()):
@@ -117,14 +112,9 @@ def restore_world(world_arg, dry_run=False):
                 raise jn.RollbackError("sem ForgeData/PlayerPersisted em %s" % name)
             authority, mirror = nbt.read_tp(persisted)
 
-            aborted_restore = False
-            if aborted_restore and authority is not None:
-                pass
-
             ok, m, node = _validate_mirror(persisted)
             if authority is None and not ok:
                 reason = "espelho INT (jrmcTpint) ausente, tipo NBT invalido ou negativo em %s" % name
-                # mark suspect in ledger
                 e2 = dict(prep_entry)
                 e2["state"] = "SUSPECT"
                 e2["reason"] = reason
@@ -153,23 +143,24 @@ def restore_world(world_arg, dry_run=False):
             if new_balance > LONG_MAX:
                 new_balance = LONG_MAX
 
-            # salva estado PREPARED antes de tocar no NBT
             prep_entry["txid_restore"] = txid
+            prep_entry["op"] = "restore"
             prep_entry["state"] = "PREPARED"
             prep_entry["balance_before_restore"] = base
             prep_entry["balance_after"] = new_balance
             ledger["files"][name] = prep_entry
             jn.save_ledger(ledger_path, ledger)
+            jn._maybe_fault("after_restore_ledger")
 
             persisted["jrmcTpL"] = (nbt.TAG_LONG, new_balance)
             persisted["jrmcTpint"] = (nbt.TAG_INT, min(new_balance, INT_MAX))
             nbt.atomic_save(path, root_name, root_node)
+            jn._maybe_fault("after_restore_nbt")
 
             rn2, rn2node = nbt.load(path)
             p2 = nbt.player_persisted(rn2node)
             a2, m2 = nbt.read_tp(p2) if p2 is not None else (None, None)
             if a2 != new_balance:
-                # reverte para preparado
                 persisted["jrmcTpint"] = (nbt.TAG_INT, int(prep_entry.get("mirror_after") or INT_MAX))
                 persisted.pop("jrmcTpL", None)
                 persisted.pop("jrmcTplong", None)

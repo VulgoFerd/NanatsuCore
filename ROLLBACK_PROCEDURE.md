@@ -1,6 +1,6 @@
 # Procedimento de rollback testado — NanatsuCore (BigTP → build stock)
 
-Documento gerado em 2026-12-06. Testado em ambiente real (servidor dedicado + cliente real)
+Documento atualizado em 2026-12-06. Testado em ambiente real (servidor dedicado + cliente real)
 na porta 25568, com o playerdata de `TestPlayer` (saldo 2.996.220.978, acima de 2^31).
 
 **ATENÇÃO:** o núcleo BigTP (JARs, fórmulas, HUD, persistência) não foi tocado. Este
@@ -39,11 +39,12 @@ JARs stock substituídos pelos originais, cliente real (patched, 42 mods) conect
 
 ### 3.1 Princípios
 
-- **Journal é a fonte de verdade** para recuperação após crash. O ledger é a visão
-  consolidada para o usuário.
-- **Escrita atômica:** todo arquivo (NBT, ledger, journal) é gravado em arquivo
-  temporário no mesmo diretório, `fsync`, `os.replace` (rename atômico), `fsync` do
-  diretório. Sem escrita parcial visível.
+- **O ledger (`ledger.json`) é a única fonte de verdade** para transações. Não há mais
+  journals separados; arquivos antigos em `bigtp_rollback_backup/journal/` podem existir
+  por compatibilidade histórica, mas não são lidos nem atualizados.
+- **Escrita atômica:** todo arquivo (NBT, ledger) é gravado em arquivo temporário no
+  mesmo diretório, `fsync`, `os.replace` (rename atômico), `fsync` do diretório.
+  Sem escrita parcial visível.
 - **Lock por mundo:** `bigtp_rollback_backup/.rollback.lock` criado com `O_CREAT|O_EXCL`.
   Duas execuções concorrentes sobre o mesmo mundo são serializadas; a segunda espera
   ou falha com timeout.
@@ -57,7 +58,7 @@ JARs stock substituídos pelos originais, cliente real (patched, 42 mods) conect
   ausente/tipo inválido/negativo. Alterações legítimas do espelho e de outros
   campos não marcam `SUSPECT` nem bloqueiam a restauração.
 - **Nenhuma operação é considerada concluída** apenas porque começou. O estado final é
-  determinado pelo journal + verificação do NBT, nunca por timestamp ou existência de
+  determinado pelo ledger + verificação do NBT, nunca por timestamp ou existência de
   arquivo.
 
 ### 3.2 Estados de uma transação
@@ -65,7 +66,7 @@ JARs stock substituídos pelos originais, cliente real (patched, 42 mods) conect
 | Estado | Significado |
 |---|---|
 | `PREPARED` | Intenção registrada; NBT pode ou não ter sido alterado. |
-| `COMMITTED` | NBT alterado e verificado; ledger atualizado; journal finalizado. |
+| `COMMITTED` | NBT alterado e verificado; ledger atualizado. |
 | `ABORTED` | Operação desfeita usando o backup (após falha recuperável). |
 | `SUSPECT` | Playerdata divergiu do esperado; requer resolução manual. |
 
@@ -74,19 +75,17 @@ JARs stock substituídos pelos originais, cliente real (patched, 42 mods) conect
 1. Validar playerdata e valores (saldo não negativo).
 2. Adquirir lock.
 3. Recuperar transações pendentes (`recover_pending`).
-4. Migrar ledger antigo se necessário (preserva formato anterior).
+4. Migrar ledger antigo se necessário (preserva formato anterior, atribui txid, sem journals).
 5. Idempotência: se o NBT já está no estado preparado (sem autoridade, espelho ==
    `mirror_after` registrado), no-op.
 6. Backup verificável: copiar `.dat` para `bigtp_rollback_backup/` (se já existir,
    verificar hash).
-7. Journal `PREPARED` (fsync) **antes** de tocar no NBT.
+7. Ledger `PREPARED` (fsync) **antes** de tocar no NBT.
 8. NBT atômico: `jrmcTpint = min(saldo, 2^31-1)`, remover `jrmcTpL` e `jrmcTplong`.
 9. Verificar NBT resultante (reler e confirmar `authority is None and mirror == mirror_after`).
 10. Ledger `COMMITTED` (atômico).
-11. Journal `COMMITTED`.
 
-Pontos de injeção de falha testados: `after_backup`, `after_journal_prepared`,
-`after_nbt_write`, `after_nbt_verify`, `after_ledger_commit`.
+Pontos de injeção de falha testados: `after_prepare_ledger`, `after_prepare_nbt`.
 
 ### 3.4 Fluxo de `rollback_restore`
 
@@ -95,55 +94,60 @@ Pontos de injeção de falha testados: `after_backup`, `after_journal_prepared`,
 3. Recuperar transações pendentes.
 4. Migrar ledger antigo.
 5. Idempotência: se `restored == True` no ledger, no-op.
-6. Journal `PREPARED` (fsync).
+6. Ledger `PREPARED` (fsync).
 7. NBT atômico: `jrmcTpL = espelho_atual + excesso` (clamp em `Long.MAX`), espelho
    saturado.
 8. Verificar.
 9. Ledger `COMMITTED` (marca `restored=True`, `restored_at`, `balance_after`).
-10. Journal `COMMITTED`.
+
+Pontos de injeção de falha testados: `after_restore_ledger`, `after_restore_nbt`.
 
 ### 3.5 Recuperação após crash (`recover_pending`)
 
-Para cada journal não-`COMMITTED`:
+Para cada entrada não-`COMMITTED` do ledger, a recuperação é determinística e idempotente:
 
-- **prepare:**
-  - NBT já no estado preparado → completa (ledger + journal `COMMITTED`).
-  - NBT ainda no estado original → re-aplica uma vez; se verificar, completa; senão
-    restaura backup e marca `ABORTED`.
-  - NBT divergente **estruturalmente** (arquivo ausente, NBT corrompido,
-    `ForgeData`/`PlayerPersisted` ausente, autoridade LONG `jrmcTpL` inesperada) →
-    marca `SUSPECT`, não toca. Alterações legítimas do espelho `jrmcTpint`
-    (ganho/gasto de TP) e de outros campos **não** marcam `SUSPECT` nem bloqueiam
-    a restauração: o hash integral do prepare deixou de ser condição de bloqueio e
-    permanece apenas como evidência/histórico.
-- **restore:**
-  - autoridade já == `balance_after` → completa.
-  - autoridade == `balance_before` → re-aplica; se verificar, completa; senão `ABORTED`.
-  - divergente → `SUSPECT`.
+**Prepare:**
+- NBT já no estado preparado (sem autoridade, espelho == `mirror_after`) → completa
+  (ledger `COMMITTED`, `prepared=True`).
+- NBT ainda no estado original (autoridade presente, espelho == `mirror_before`) →
+  re-aplica uma vez; se verificar, completa; senão restaura backup e marca `ABORTED`.
+- NBT divergente estruturalmente (arquivo ausente, NBT corrompido,
+  `ForgeData`/`PlayerPersisted` ausente, autoridade LONG `jrmcTpL` inesperada) →
+  marca `SUSPECT`, não toca. Alterações legítimas do espelho `jrmcTpint`
+  (ganho/gasto de TP) e de outros campos **não** marcam `SUSPECT` nem bloqueiam
+  a restauração: o hash integral do prepare deixou de ser condição de bloqueio e
+  permanece apenas como evidência/histórico.
+
+**Restore (cenários A/B/C/D):**
+- **A — NBT ainda não alterado** (autoridade ausente, espelho == `mirror_after` do
+  prepare): permanece `PREPARED`, permite re-execução sem duplicação.
+- **B — NBT já alterado corretamente** (autoridade == `balance_after` e espelho ==
+  `min(balance_after, INT_MAX)`): finaliza como `COMMITTED` com `restored=True`,
+  preservando a informação de restauração.
+- **C — NBT contém valor inesperado**: marca `SUSPECT`, preserva arquivos, exige
+  resolução manual.
+- **D — Playerdata ausente ou corrompido**: não inventa saldo, não recria dados, não
+  restaura backup automaticamente; marca `SUSPECT` e preserva evidências.
+
+A recuperação **nunca soma o excesso novamente** quando o LONG já foi gravado.
 
 A recuperação roda automaticamente no início de cada execução de prepare/restore.
 
-### 3.6 Identificar transações pendentes
+### 3.6 Dry-run (somente leitura)
 
-```bash
-ls <servidor>/bigtp_rollback_backup/journal/
-cat <servidor>/bigtp_rollback_backup/journal/<txid>.json
-```
+`--dry-run` não altera playerdata, ledger, journals, não cria backups, não cria
+diretórios, não adquire locks e não executa recuperação com escrita. Apenas inspeciona
+o estado atual e informa o que seria feito. Se houver transação pendente, informa que a
+recuperação precisa ser executada em modo normal.
 
-Campos-chave: `state`, `op`, `file`, `txid`, `created_at`, `updated_at`, `reason`
-(quando `ABORTED`/`SUSPECT`).
+### 3.7 Compatibilidade com ledgers antigos
 
-### 3.7 Resolver conflitos
-
-| Situação | Ação |
-|---|---|
-| `SUSPECT` (estrutural) | NBT corrompido, `ForgeData`/`PlayerPersisted` ausente, arquivo ausente ou autoridade LONG `jrmcTpL` inesperada durante a janela stock. Inspecionar NBT e backup manualmente; comparar hashes; resolver antes de reexecutar. Nunca sobrescrever silenciosamente. |
-| `SUSPECT` (legítimo) | **Não ocorre mais.** Alterações legítimas do espelho `jrmcTpint` (ganho/gasto de TP) e de outros campos não marcam `SUSPECT` nem bloqueiam a restauração; o hash integral do prepare deixou de ser condição de bloqueio e permanece apenas como evidência/histórico. A restauração soma o excesso registrado sobre o espelho INT atual. |
-| `ABORTED` | A operação foi desfeita; reexecutar o comando original (idempotente). |
-| Backup com hash divergente | Restaurar o backup a partir de cópia confiável; verificar antes de reexecutar. |
-| Ledger corrompido (JSON inválido) | Restaurar `ledger.json` a partir de backup; reexecutar migração se necessário. |
-| Playerdata alterado externamente (estrutural) | Autoridade LONG presente, NBT ilegível ou `persisted` ausente → `SUSPECT`; investigar antes de reexecutar. |
-| Playerdata alterado externamente (legítimo) | Mirror `jrmcTpint` e outros campos alterados pelo jogo durante a janela stock → **não** bloqueia; a restauração usa o espelho INT atual como base. |
+`load_ledger` migra entradas antigas (sem `state`/`txid`) de forma segura:
+- `restored == True` → `state = COMMITTED`.
+- `prepared == True` → `state = PREPARED`.
+- caso contrário → `state = UNKNOWN`, depois marcado como `SUSPECT` por
+  `recover_pending` (requer resolução manual, não é interpretado como transação nova).
+`migrate_old_ledger` atribui `txid` e `op` a entradas sem txid, sem criar journals.
 
 ## 4. Procedimento operacional (obrigatório, nesta ordem)
 
@@ -153,7 +157,7 @@ Campos-chave: `state`, `op`, `file`, `txid`, `created_at`, `updated_at`, `reason
 python BIGTP_REBUILD/tools/rollback_prepare.py --world <servidor>
 ```
 
-- Cria `bigtp_rollback_backup/` com cópia dos `.dat`, `ledger.json` e `journal/`.
+- Cria `bigtp_rollback_backup/` com cópia dos `.dat`, `ledger.json`.
 - Use `--dry-run` para conferir antes de gravar.
 - **Não pule este passo.** Sem ele, o BigTP ao retornar usa a autoridade antiga.
 
@@ -207,10 +211,10 @@ python BIGTP_REBUILD/tools/rollback_restore.py --world <servidor>
 
 ## 6. O que nunca deve ser feito manualmente
 
-- Editar `jrmcTpL` ou `jrmcTpint` diretamente no NBT sem atualizar o ledger/journal.
-- Apagar `bigtp_rollback_backup/` ou `journal/` antes de confirmar `COMMITTED`.
+- Editar `jrmcTpL` ou `jrmcTpint` diretamente no NBT sem atualizar o ledger.
+- Apagar `bigtp_rollback_backup/` antes de confirmar `COMMITTED`.
 - Reexecutar prepare/restore sem verificar o estado (`SUSPECT`/`ABORTED`).
-- Copiar playerdata entre mundos sem copiar o ledger e o journal correspondentes.
+- Copiar playerdata entre mundos sem copiar o ledger correspondente.
 - Assumir que uma operação concluiu apenas porque o comando retornou.
 
 ## 7. Exemplos de execução e mensagens esperadas
@@ -246,10 +250,11 @@ keep  player.dat   ja restaurado em 2026-...
 ## 8. Ferramentas e testes
 
 - `BIGTP_REBUILD/tools/bigtp_nbt.py` — leitor/escritor NBT tipado (preserva TAG_Int vs TAG_Long) + escrita atômica.
-- `BIGTP_REBUILD/tools/bigtp_journal.py` — journal, lock, hashes, recuperação, migração de ledger.
+- `BIGTP_REBUILD/tools/bigtp_journal.py` — ledger, lock, hashes, recuperação, migração de ledger.
 - `BIGTP_REBUILD/tools/rollback_prepare.py` — passo 4.1.
 - `BIGTP_REBUILD/tools/rollback_restore.py` — passo 4.4.
-- Suíte: `BIGTP_REBUILD/tools/tests/test_rollback.py` (48 testes, arquivos reais em diretório temporário, injeção de falha em 5 etapas do prepare + 4 do restore, dry-run somente leitura, integridade de backup, ABORTED, alterações legítimas na janela stock, detecção estrutural de SUSPECT).
+- `BIGTP_REBUILD/tools/rollback_verify.py` — auditoria somente leitura.
+- Suíte: `BIGTP_REBUILD/tools/tests/test_rollback.py` (49 testes, arquivos reais em diretório temporário, injeção de falha em 2 etapas do prepare + 2 do restore, dry-run somente leitura com hashes, integridade de backup, ABORTED, alterações legítimas na janela stock, detecção estrutural de SUSPECT, recuperação A/B/C/D).
 - Evidência bruta: `AUDITORIA_DBC/ROLLBACK_TEST_Server/` (servidor de teste, porta 25568).
 
 ## 9. Hashes dos JARs funcionais (inalterados)

@@ -81,15 +81,11 @@ def prepare_world(world_arg, dry_run=False):
     ledger_path = os.path.join(broot, jn.LEDGER_NAME)
 
     if dry_run:
-        try:
-            jn.recover_pending(world_arg)
-        except Exception:
-            pass
-        ledger = jn.load_ledger(ledger_path)
+        ledger = jn.load_ledger(ledger_path) if os.path.isfile(ledger_path) else {"schema_version": jn.SCHEMA_VERSION, "files": {}}
         pendings = [e for e in (ledger.get("files") or {}).values()
                     if e.get("state") not in ("COMMITTED", None)]
         if pendings:
-            print("dry-run: transacao pendente detectada; execute sem --dry-run para recuperar")
+            print("dry-run: transacao pendente detectada; execute em modo normal para recuperar")
             return
         changed = 0
         for name in sorted(os.listdir(data_dir)):
@@ -133,24 +129,25 @@ def prepare_world(world_arg, dry_run=False):
 
             entry = ledger["files"].get(name, {})
             state = entry.get("state")
-            a_cur, m_cur = nbt.read_tp(persisted)
-
-            aborted = any(e.get("state") == "ABORTED" and e.get("file") == name
-                          for e in (ledger.get("files") or {}).values()) if False else False
-            # check journals not available; use ledger state only
-            if entry.get("state") == "ABORTED":
-                ledger["files"].pop(name, None)
-                entry = {}
-                state = None
 
             if state == "SUSPECT":
                 raise jn.InconsistentState("transacao SUSPECT para %s; resolucao manual necessaria" % name)
-            if state in ("PREPARED", "COMMITTED") and a_cur is None and m_cur == entry.get("mirror_after"):
-                print("keep  %-40s ja preparado (txid=%s, estado=%s)" % (name, entry.get("txid"), state))
-                continue
+            if state in ("PREPARED", "COMMITTED") and not (entry.get("prepared") is False):
+                a_cur, m_cur = nbt.read_tp(persisted)
+                if a_cur is None and m_cur == entry.get("mirror_after"):
+                    print("keep  %-40s ja preparado (txid=%s, estado=%s)" % (name, entry.get("txid"), state))
+                    continue
             if state in ("PREPARED", "COMMITTED"):
-                raise jn.InconsistentState(
-                    "ledger incompativel para %s: estado=%s (NBT nao no estado preparado)" % (name, state))
+                a_cur, m_cur = nbt.read_tp(persisted)
+                if not (a_cur is None and m_cur == entry.get("mirror_after")):
+                    raise jn.InconsistentState(
+                        "ledger incompativel para %s: estado=%s (NBT nao no estado preparado)" % (name, state))
+
+            # ABORTED: reset entry
+            if state == "ABORTED":
+                ledger["files"].pop(name, None)
+                entry = {}
+                state = None
 
             backup_path = os.path.join(broot, name)
             recorded_original = (entry.get("hashes") or {}).get("original")
@@ -159,11 +156,10 @@ def prepare_world(world_arg, dry_run=False):
             txid = str(uuid.uuid4())
             original_hash = jn.sha256_file(path)
 
-            # salva estado PREPARED antes de tocar no NBT (para recuperacao)
             ledger["files"][name] = {
                 "txid": txid,
-                "state": "PREPARED",
                 "op": "prepare",
+                "state": "PREPARED",
                 "file": name,
                 "authority_before": authority,
                 "mirror_before": mirror,
@@ -179,11 +175,13 @@ def prepare_world(world_arg, dry_run=False):
                 "created_at": datetime.datetime.now().isoformat(timespec="seconds"),
             }
             jn.save_ledger(ledger_path, ledger)
+            jn._maybe_fault("after_prepare_ledger")
 
             persisted["jrmcTpint"] = (nbt.TAG_INT, new_mirror)
             persisted.pop("jrmcTpL", None)
             persisted.pop("jrmcTplong", None)
             nbt.atomic_save(path, root_name, root_node)
+            jn._maybe_fault("after_prepare_nbt")
 
             rn2, rn2node = nbt.load(path)
             p2 = nbt.player_persisted(rn2node)
@@ -194,6 +192,7 @@ def prepare_world(world_arg, dry_run=False):
                 ledger["files"][name]["reason"] = "verificacao pos-escrita falhou"
                 jn.save_ledger(ledger_path, ledger)
                 raise jn.RollbackError("verificacao pos-escrita falhou para %s" % name)
+
             modified_hash = jn.sha256_file(path)
 
             ledger["files"][name].update({

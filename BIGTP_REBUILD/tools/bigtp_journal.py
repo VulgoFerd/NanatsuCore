@@ -318,7 +318,7 @@ def list_journals(world_arg):
 
 
 def migrate_old_ledger(world_arg):
-    """Gera journals para entradas antigas sem txid, preservando o ledger."""
+    """Atribui txid a entradas antigas sem txid, preservando o ledger (sem journals)."""
     ledger_path = os.path.join(backup_root(world_arg), LEDGER_NAME)
     ledger = load_ledger(ledger_path)
     changed = False
@@ -327,19 +327,10 @@ def migrate_old_ledger(world_arg):
             continue
         txid = str(uuid.uuid4())
         entry["txid"] = txid
-        # journal correspondente
-        jpath = _journal_path(world_arg, txid)
-        if not os.path.isfile(jpath):
-            jentry = {
-                "txid": txid,
-                "op": "prepare" if entry.get("prepared") or entry.get("state") in ("PREPARED", "COMMITTED") else "unknown",
-                "file": name,
-                "state": entry.get("state", "UNKNOWN"),
-                "migrated_from_legacy": True,
-                "created_at": entry.get("prepared_at") or time.strftime("%Y-%m-%dT%H:%M:%S"),
-            }
-            os.makedirs(journal_dir(world_arg), exist_ok=True)
-            atomic_write_text(jpath, json.dumps(jentry, indent=2, sort_keys=True) + "\n")
+        if not entry.get("state"):
+            entry["state"] = _legacy_state(entry)
+        if not entry.get("op"):
+            entry["op"] = "prepare" if entry.get("prepared") or entry.get("state") in ("PREPARED", "COMMITTED") else "unknown"
         changed = True
     if changed:
         save_ledger(ledger_path, ledger)
@@ -371,6 +362,13 @@ def recover_pending(world_arg):
         if not isinstance(entry, dict):
             continue
         state = entry.get("state")
+        if state not in ("COMMITTED", "PREPARED", "ABORTED", "SUSPECT", None):
+            entry["state"] = "SUSPECT"
+            entry["reason"] = "estado desconhecido/legado: %r" % state
+            ledger["files"][name] = entry
+            changed = True
+            treated.append(entry.get("txid"))
+            continue
         if state == "COMMITTED":
             # check estrutural durante janela stock
             if data_dir is None:
@@ -432,14 +430,56 @@ def recover_pending(world_arg):
             treated.append(entry.get("txid"))
             continue
 
+        op = entry.get("op")
+        is_restore = (op == "restore") or ("txid_restore" in entry)
+
         mirror_after = entry.get("mirror_after")
         authority_before = entry.get("authority_before")
         mirror_before = entry.get("mirror_before")
         excess = entry.get("excess") or 0
+        balance_after = entry.get("balance_after")
 
+        INT_MAX_LOCAL = 2147483647
+
+        # ---- RESTORE transaction ----
+        if is_restore:
+            # Scenario B: NBT ja foi alterado corretamente (authority == balance_after)
+            if balance_after is not None and _auth == balance_after:
+                if _mirror == min(balance_after, INT_MAX_LOCAL):
+                    entry["state"] = "COMMITTED"
+                    entry["restored"] = True
+                    if not entry.get("restored_at"):
+                        import datetime as _dt
+                        entry["restored_at"] = _dt.datetime.now().isoformat(timespec="seconds")
+                    ledger["files"][name] = entry
+                    changed = True
+                    treated.append(entry.get("txid"))
+                    continue
+                entry["state"] = "SUSPECT"
+                entry["reason"] = "restore: mirror divergente (authority=%r, mirror=%r)" % (_auth, _mirror)
+                ledger["files"][name] = entry
+                changed = True
+                treated.append(entry.get("txid"))
+                continue
+            # Scenario A: NBT ainda nao alterado (authority None, mirror == mirror_after)
+            if _auth is None and mirror_after is not None and _mirror == mirror_after:
+                entry["state"] = "PREPARED"
+                ledger["files"][name] = entry
+                changed = True
+                treated.append(entry.get("txid"))
+                continue
+            # Scenario C: valor inesperado
+            entry["state"] = "SUSPECT"
+            entry["reason"] = "restore: playerdata divergente (authority=%r, mirror=%r)" % (_auth, _mirror)
+            ledger["files"][name] = entry
+            changed = True
+            treated.append(entry.get("txid"))
+            continue
+
+        # ---- PREPARE transaction (default) ----
         # prepare: NBT ja reflete prepare (sem autoridade, mirror==mirror_after)
         if entry.get("prepared") or state in ("PREPARED",):
-            if _auth is None and _mirror == mirror_after:
+            if _auth is None and mirror_after is not None and _mirror == mirror_after:
                 entry["state"] = "COMMITTED"
                 entry["prepared"] = True
                 ledger["files"][name] = entry
@@ -447,7 +487,7 @@ def recover_pending(world_arg):
                 treated.append(entry.get("txid"))
                 continue
             # NBT ainda original (autoridade presente, mirror==mirror_before)
-            if _auth == authority_before and _mirror == mirror_before:
+            if authority_before is not None and _auth == authority_before and mirror_before is not None and _mirror == mirror_before:
                 try:
                     _pp["jrmcTpint"] = (3, mirror_after)
                     _pp.pop("jrmcTpL", None)
@@ -465,7 +505,6 @@ def recover_pending(world_arg):
                         continue
                     raise ValueError("verificacao pos-reaplicacao falhou")
                 except Exception as _e:
-                    # restaura backup se existir
                     backup_path = os.path.join(backup_root(world_arg), name)
                     if os.path.isfile(backup_path):
                         import shutil
@@ -475,15 +514,6 @@ def recover_pending(world_arg):
                             pass
                     entry["state"] = "ABORTED"
                     entry["reason"] = "falha ao re-aplicar: %s" % _e
-                    ledger["files"][name] = entry
-                    changed = True
-                    treated.append(entry.get("txid"))
-                    continue
-            # restore: autoridade ja == balance_after
-            if entry.get("restored"):
-                balance_after = entry.get("balance_after")
-                if balance_after is not None and _auth == balance_after:
-                    entry["state"] = "COMMITTED"
                     ledger["files"][name] = entry
                     changed = True
                     treated.append(entry.get("txid"))
@@ -539,20 +569,7 @@ def verify_world(world_arg):
         # sem ledger pode ser ok se nunca preparado; apenas informativo
         pass
 
-    # journals
-    journals = []
-    try:
-        journals = list_journals(world_arg)
-    except Exception as e:
-        issues.append("erro ao listar journals: %s" % e)
-    suspect_js = [j for j in journals if j.get("state") == "SUSPECT"]
-    pending_js = [j for j in journals if j.get("state") not in ("COMMITTED",)]
-    if suspect_js:
-        issues.append("%d journal(s) SUSPECT: %s" % (len(suspect_js),
-                      ", ".join(j.get("txid", "?")[:8] for j in suspect_js)))
-    if pending_js:
-        issues.append("%d journal(s) nao-COMMITTED: %s" % (len(pending_js),
-                      ", ".join("%s/%s" % (j.get("op"), j.get("state")) for j in pending_js)))
+    # journals: compatibilidade historica apenas; nao sao fonte de verdade
 
     # ledger entries
     if ledger is not None:

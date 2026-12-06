@@ -503,5 +503,236 @@ class TestMultiFile(Base):
             self.assertEqual(a, 2996220978)
 
 
+class TestRestoreRecovery(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="rbrec_")
+        self.world, self.path, self.name = make_world(self.tmp)
+        jn.set_fault_stage(None)
+
+    def tearDown(self):
+        jn.set_fault_stage(None)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_restore_interrupted_after_ledger_recovers_without_duplication(self):
+        rp.prepare_world(self.world)
+        ledger_path = os.path.join(jn.backup_root(self.world), jn.LEDGER_NAME)
+        ledger_before = jn.load_ledger(ledger_path)
+        excess = ledger_before["files"][self.name]["excess"]
+
+        jn.set_fault_stage("after_restore_ledger")
+        try:
+            rr.restore_world(self.world)
+        except jn.FaultInjected:
+            pass
+        jn.set_fault_stage(None)
+
+        a, m = read_tp(self.path)
+        self.assertIsNone(a)
+        ledger_mid = jn.load_ledger(ledger_path)
+        self.assertEqual(ledger_mid["files"][self.name].get("state"), "PREPARED")
+
+        treated = jn.recover_pending(self.world)
+        self.assertTrue(len(treated) >= 1)
+        ledger_after = jn.load_ledger(ledger_path)
+        self.assertEqual(ledger_after["files"][self.name].get("state"), "PREPARED")
+
+        rr.restore_world(self.world)
+        a2, m2 = read_tp(self.path)
+        expected = INT_MAX + excess
+        if expected > LONG_MAX:
+            expected = LONG_MAX
+        self.assertEqual(a2, expected)
+        ledger_final = jn.load_ledger(ledger_path)
+        self.assertTrue(ledger_final["files"][self.name].get("restored"))
+
+    def test_restore_interrupted_after_nbt_recovers_committed(self):
+        rp.prepare_world(self.world)
+        ledger_path = os.path.join(jn.backup_root(self.world), jn.LEDGER_NAME)
+        ledger_before = jn.load_ledger(ledger_path)
+        excess = ledger_before["files"][self.name]["excess"]
+
+        jn.set_fault_stage("after_restore_nbt")
+        try:
+            rr.restore_world(self.world)
+        except jn.FaultInjected:
+            pass
+        jn.set_fault_stage(None)
+
+        a, m = read_tp(self.path)
+        expected = INT_MAX + excess
+        if expected > LONG_MAX:
+            expected = LONG_MAX
+        self.assertEqual(a, expected)
+
+        treated = jn.recover_pending(self.world)
+        self.assertTrue(len(treated) >= 1)
+        ledger_after = jn.load_ledger(ledger_path)
+        self.assertEqual(ledger_after["files"][self.name].get("state"), "COMMITTED")
+        self.assertTrue(ledger_after["files"][self.name].get("restored"))
+
+        a0, _ = read_tp(self.path)
+        rr.restore_world(self.world)
+        a1, _ = read_tp(self.path)
+        self.assertEqual(a0, a1)
+
+    def test_restore_interrupted_after_nbt_unexpected_value_suspect(self):
+        rp.prepare_world(self.world)
+        ledger_path = os.path.join(jn.backup_root(self.world), jn.LEDGER_NAME)
+
+        jn.set_fault_stage("after_restore_nbt")
+        try:
+            rr.restore_world(self.world)
+        except jn.FaultInjected:
+            pass
+        jn.set_fault_stage(None)
+
+        rn, node = nbt.load(self.path)
+        pp = nbt.player_persisted(node)
+        pp["jrmcTpL"] = (nbt.TAG_LONG, 12345)
+        nbt.atomic_save(self.path, rn, node)
+
+        treated = jn.recover_pending(self.world)
+        self.assertTrue(len(treated) >= 1)
+        ledger_after = jn.load_ledger(ledger_path)
+        self.assertEqual(ledger_after["files"][self.name].get("state"), "SUSPECT")
+
+
+class TestPrepareRecovery(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="rbpreprec_")
+        self.world, self.path, self.name = make_world(self.tmp)
+        jn.set_fault_stage(None)
+
+    def tearDown(self):
+        jn.set_fault_stage(None)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_prepare_interrupted_after_ledger_recovers(self):
+        jn.set_fault_stage("after_prepare_ledger")
+        try:
+            rp.prepare_world(self.world)
+        except jn.FaultInjected:
+            pass
+        jn.set_fault_stage(None)
+
+        a, m = read_tp(self.path)
+        self.assertEqual(a, 2996220978)
+
+        treated = jn.recover_pending(self.world)
+        self.assertTrue(len(treated) >= 1)
+        ledger_path = os.path.join(jn.backup_root(self.world), jn.LEDGER_NAME)
+        ledger_after = jn.load_ledger(ledger_path)
+        self.assertEqual(ledger_after["files"][self.name].get("state"), "COMMITTED")
+        self.assertTrue(ledger_after["files"][self.name].get("prepared"))
+
+        a2, m2 = read_tp(self.path)
+        self.assertIsNone(a2)
+        self.assertEqual(m2, INT_MAX)
+
+    def test_prepare_interrupted_after_nbt_recovers(self):
+        jn.set_fault_stage("after_prepare_nbt")
+        try:
+            rp.prepare_world(self.world)
+        except jn.FaultInjected:
+            pass
+        jn.set_fault_stage(None)
+
+        a, m = read_tp(self.path)
+        self.assertIsNone(a)
+        self.assertEqual(m, INT_MAX)
+
+        treated = jn.recover_pending(self.world)
+        self.assertTrue(len(treated) >= 1)
+        ledger_path = os.path.join(jn.backup_root(self.world), jn.LEDGER_NAME)
+        ledger_after = jn.load_ledger(ledger_path)
+        self.assertEqual(ledger_after["files"][self.name].get("state"), "COMMITTED")
+
+class TestDryRunReadOnly(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="rbdry_")
+        self.world, self.path, self.name = make_world(self.tmp)
+        jn.set_fault_stage(None)
+
+    def tearDown(self):
+        jn.set_fault_stage(None)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _hashes(self):
+        broot = jn.backup_root(self.world)
+        ledger_path = os.path.join(broot, jn.LEDGER_NAME)
+        files = [self.path]
+        if os.path.isfile(ledger_path):
+            files.append(ledger_path)
+        backup_path = os.path.join(broot, self.name)
+        if os.path.isfile(backup_path):
+            files.append(backup_path)
+        lock = jn.lock_path(self.world)
+        if os.path.isfile(lock):
+            files.append(lock)
+        h = {}
+        for f in files:
+            h[f] = jn.sha256_file(f)
+        dirlist = sorted(os.listdir(broot)) if os.path.isdir(broot) else []
+        return h, dirlist
+
+    def test_prepare_dry_run_no_changes(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+        self.tmp = tempfile.mkdtemp(prefix="rbdry_")
+        self.world, self.path, self.name = make_world(self.tmp)
+        h0, d0 = self._hashes()
+        rp.prepare_world(self.world, dry_run=True)
+        h1, d1 = self._hashes()
+        self.assertEqual(h0, h1)
+        self.assertEqual(d0, d1)
+
+    def test_restore_dry_run_no_changes(self):
+        rp.prepare_world(self.world)
+        h0, d0 = self._hashes()
+        rr.restore_world(self.world, dry_run=True)
+        h1, d1 = self._hashes()
+        self.assertEqual(h0, h1)
+        self.assertEqual(d0, d1)
+
+    def test_dry_run_with_pending_transaction(self):
+        rp.prepare_world(self.world)
+        jn.set_fault_stage("after_restore_ledger")
+        try:
+            rr.restore_world(self.world)
+        except jn.FaultInjected:
+            pass
+        jn.set_fault_stage(None)
+        h0, d0 = self._hashes()
+        rr.restore_world(self.world, dry_run=True)
+        h1, d1 = self._hashes()
+        self.assertEqual(h0, h1)
+        self.assertEqual(d0, d1)
+
+    def test_dry_run_invalid_playerdata_no_changes(self):
+        with open(self.path, "wb") as f:
+            f.write(b"garbage")
+        h0, d0 = self._hashes()
+        try:
+            rp.prepare_world(self.world, dry_run=True)
+        except Exception:
+            pass
+        h1, d1 = self._hashes()
+        self.assertEqual(h0, h1)
+        self.assertEqual(d0, d1)
+
+    def test_dry_run_invalid_ledger_no_changes(self):
+        broot = jn.backup_root(self.world)
+        os.makedirs(broot, exist_ok=True)
+        ledger_path = os.path.join(broot, jn.LEDGER_NAME)
+        with open(ledger_path, "w") as f:
+            f.write("{not json")
+        h0, d0 = self._hashes()
+        try:
+            rr.restore_world(self.world, dry_run=True)
+        except Exception:
+            pass
+        h1, d1 = self._hashes()
+        self.assertEqual(h0, h1)
+        self.assertEqual(d0, d1)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
