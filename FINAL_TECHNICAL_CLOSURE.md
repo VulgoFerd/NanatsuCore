@@ -157,22 +157,34 @@ Novos testes em `CommandGuardTest`:
 
 ## 5. Proveniência e integridade dos JARs
 
-A build usa timestamp fixo (`946684800000L`) e ordenação determinística, portanto é
-reprodutível. Nesta rodada os três JARs foram regerados a partir de `originals/` e o resultado
-foi **byte a byte idêntico** aos arquivos já commitados (`diff` dos `sha256sum`: IDENTICAL).
+A build usa timestamp fixo (`946684800000L`) e ordenação determinística. Em 2026-12-06 a build foi
+executada de novo em `2cc34db` e os `sha256sum` antes/depois conferiram 3/3 com `sha256sum -c`
+(**byte a byte idênticos**).
 
-| Artefato | SHA-256 recalculado | Bytes | Commit que introduziu o artefato |
+Proveniência exata dos artefatos finais:
+
+| Item | Valor |
+|---|---|
+| Commit com a fonte compilada | `244439e` (`BIGTP_REBUILD/src` inalterado desde então) |
+| Commit usado para a build | `2cc34db` (HEAD na execução) |
+| Comando | `bash BIGTP_REBUILD/tools/build.sh` (saída em `BIGTP_REBUILD/logs/`) |
+| Ferramenta | patcher próprio (`bigtp.patcher.TpPatcher`/`TpVerifier`) + ASM 9.7.1 |
+| JDK/JVM | javac 17 → bytecode Java 8; execução Java 1.8.0_503 |
+| Entradas | `originals/JRMCore-v1.3.51-original.jar`, `npcdbc-1.2.1-hotfix1.jar`, `DragonBlockC-v1.4.85.jar` |
+
+| Artefato | SHA-256 | Bytes | Entrada (SHA-256) |
 |---|---|---:|---|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | `cb1823108d8664a476a51931141760f2ad6ed53d3f5118a40afca69f0d48d5e3` | 2.583.343 | esta rodada |
-| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | `bb7f4380574675073ccc73d80668ad4b82ff3e52cc250bdedb1526a94c0e31db` | 5.160.642 | esta rodada (só o `TpAccess` embarcado mudou) |
-| `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` | 15.177.093 | inalterado |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | `cb1823108d8664a476a51931141760f2ad6ed53d3f5118a40afca69f0d48d5e3` | 2.583.343 | `0614265D…FC28946` |
+| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | `bb7f4380574675073ccc73d80668ad4b82ff3e52cc250bdedb1526a94c0e31db` | 5.160.642 | `1711C81F…FB5A60E` |
+| `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` | 15.177.093 | `BE8C849A…20DC9D` |
 
-Entradas: os hashes de `originals/` conferem com os baselines do `build.sh`
-(`0614265D…`, `1711C81F…`, `BE8C849A…`). O patcher recusa qualquer entrada diferente.
+Os hashes das entradas conferem com os baselines do `build.sh`, e o patcher recusa qualquer outra
+entrada. Os mesmos SHA-256 foram conferidos nas cópias carregadas por cliente e servidores reais
+(`DEFINITIVE_AM2_Client`, `DEFINITIVE_AM2_Server`, `DEFINITIVE_PACK34_Server`, `nntdarkmp_testD`).
 
-**Limite da prova:** isso comprova que o artefato corresponde ao código-fonte atual e que o
-processo é reproduzível. Não comprova a origem histórica dos JARs originais (ver
-`BIGTP_REBUILD/MANIFEST.md` §1).
+**Limite da prova:** isso comprova que o artefato corresponde ao código-fonte atual, que o processo
+é reproduzível e que os arquivos distribuídos são os da build. Não comprova a origem histórica dos
+JARs originais (ver `BIGTP_REBUILD/MANIFEST.md` §1).
 
 ---
 
@@ -241,8 +253,13 @@ Riscos conhecidos deste conjunto (já observados em execuções anteriores):
 4. O cliente `nntdarkmp_testD` (34) não conecta ao servidor slim de homologação (10): o FML
    rejeita com “missing mods at SERVER”. É esperado; falta subir um servidor com os 34 JARs.
 
-**Não declarado compatível:** o modpack completo **não foi executado** nesta rodada. A auditoria
-acima é estática e não substitui o teste em runtime.
+**Executado em runtime em 2026-12-06:** cliente `nntdarkmp_testD` com os 34 JARs carregou
+`42 mods` e conectou; servidor `DEFINITIVE_PACK34_Server` carregou `36 mods` (28 JARs). TP LONG,
+recusa por saldo insuficiente com espelho INT intocado, persistência e reconexão passaram nesse
+ambiente, e o AM2 transformou `S1DPacketEntityEffect`. Seis JARs client-only (`Fullbright`,
+`DamageIndicators`, `InGameAccountSwitcher`, `JourneyMap`, `crowHPBar`, `NecroTempus`) foram
+isolados do servidor com crash report de proxy/preInit documentado — limitação do pacote, não dos
+três JARs. Detalhe em `FINAL_HOMOLOGATION_REPORT.md` §I.3.
 
 Observação de log (não conclusiva): durante a sessão manual apareceram gravações
 `setCompat(jrmcTpint) newValue=2147483647 before=0` a cada ~1 s. O `before=0` prova que o
@@ -261,8 +278,11 @@ aberta, sem alteração de código por suspeita.
 - Compra de técnica pela árvore de técnicas.
 - ~~Magia do AM2 conjurada~~ — **executada em 2026-12-06** (§6); falta repetir com os JARs novos.
 - Efeito do AM2 visível na tela (o AM2 não loga o efeito recebido; conferência manual).
-- Modpack completo de 34 mods em servidor próprio.
-- Ver na tela a mensagem de “saldo insuficiente” do `/jrmctp` (implementada e testada offline).
+- ~~Modpack completo de 34 mods em servidor próprio~~ — **executado em 2026-12-06** (§8), com os
+  seis mods client-only isolados do servidor dedicado.
+- Ver na tela a mensagem de “saldo insuficiente” do `/jrmctp` (a mensagem foi emitida em runtime e
+  capturada no console RCON; falta o jogador digitá-la para vê-la no chat).
+- Compras de atributos 1/10/100/1000 e técnica pela GUI.
 
 O responsável já executou, nesta sessão, as compras de atributos 1/10/100/1000 e as compras de
 skill/level-up; os débitos de atributo estão comprovados no log (§7). A conferência visual da HUD

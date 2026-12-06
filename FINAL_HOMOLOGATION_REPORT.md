@@ -236,8 +236,9 @@ mostram no intervalo `01:55–02:05`:
   responsável somada aos efeitos observáveis acima (mana cheia, nível/afinidade, leitura de
   etherium) e à ausência de erro de pacote.
 - **Ressalva de build:** essa sessão rodou com os JARs anteriores ao endurecimento de 2026-12-06
-  (JRMCore 2.582.995 B, npcdbc 5.160.331 B). Os JARs novos (`cb182310…` / `bb7f4380…`) ainda não
-  foram testados em jogo com o AM2 (§J).
+  (JRMCore 2.582.995 B, npcdbc 5.160.331 B). A repetição com os JARs finais foi executada depois —
+  ver §I.2 (transformação, efeitos e reconexão) e §I.4 (conjuração de magia, pendente de sessão
+  humana).
 
 ### D.4 Problemas
 
@@ -391,9 +392,110 @@ Nenhum outro defeito reproduzível foi encontrado nos três JARs.
   observáveis. O que segue não coberto é a repetição com os JARs novos (`cb18…`/`bb7f…`) e o modpack
   de 34 mods.
 
-**Próximo passo recomendado:** uma sessão humana curta (5–10 min) abrindo a tela de status e
-comprando 1/10/100/1000 com saldo acima de 2,1 bi, confirmando custo exibido = custo descontado e
-atributo recebido. Se essa sessão passar, o veredito sobe para **APROVADO**.
+**Estado após a rodada definitiva de 2026-12-06 (§I):** a build foi reproduzida com hashes
+idênticos; os JARs finais rodaram em servidor e cliente reais (par AM2 e modpack completo), com TP
+LONG, recusa por saldo insuficiente, espelho INT intocado e reconexão com efeito ativo aprovados.
+O que ainda falta é estritamente manual: mensagem de recusa vista pelo jogador, compras de
+atributos/técnica pela GUI e conjuração de magia com os JARs finais (§I.4). Até essa sessão, o
+veredito permanece **APROVADO COM RESSALVAS**.
+
+---
+
+## I. Homologação definitiva com os JARs finais (2026-12-06)
+
+### I.1 Build reproduzível e regressão
+
+- Fonte: `BIGTP_REBUILD/src` sem alteração desde `244439e`; build executada em `2cc34db`
+  (`bash BIGTP_REBUILD/tools/build.sh`, exit 0).
+- `sha256sum` dos três JARs em `dist/` **antes e depois** da build: `sha256sum -c` → 3/3 `OK`
+  (byte a byte idênticos).
+- Suíte offline: **96 linhas PASS / 0 FAIL** (`FAILED: 0`, `-Xverify:all`).
+- Verificador: JRMCore **55/0**, npcdbc **11/0**, DragonBlockC **11/0**.
+- `RoundBytecodeTest`: 6 PASS; `DisabledLogTest`: PASS.
+- `check_mods_duplicados.sh`: 17 pastas `mods/` verificadas, nenhuma duplicata.
+
+Hash dos artefatos finais (recalculado nesta rodada):
+
+| Arquivo | SHA-256 | Bytes |
+|---|---|---:|
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | `cb1823108d8664a476a51931141760f2ad6ed53d3f5118a40afca69f0d48d5e3` | 2.583.343 |
+| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | `bb7f4380574675073ccc73d80668ad4b82ff3e52cc250bdedb1526a94c0e31db` | 5.160.642 |
+| `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` | 15.177.093 |
+
+As cópias efetivamente carregadas por cliente e servidores (`DEFINITIVE_AM2_Client`,
+`DEFINITIVE_AM2_Server`, `DEFINITIVE_PACK34_Server`, `nntdarkmp_testD`) têm os mesmos SHA-256 dos
+arquivos de `dist/`.
+
+### I.2 Par AM2 definitivo (servidor 25566 × cliente)
+
+Ambiente novo, criado nesta rodada:
+
+- Servidor `AUDITORIA_DBC/DEFINITIVE_AM2_Server`: os três JARs finais + AM2 `be425660…`,
+  CustomNPCs 1.11.1, AnimationAPI, unimixins, scala (3) — 10 JARs / **19 mods**; porta 25566,
+  RCON 25576, `online-mode=false`, mundo novo.
+- Cliente `AUDITORIA_DBC/DEFINITIVE_AM2_Client`: os mesmos 10 + `JBRA-Client` — 11 JARs.
+- Logs preservados em `DEFINITIVE_AM2_Server/server_console.log` e
+  `DEFINITIVE_AM2_Client/client_stdout.log`.
+
+| # | Verificação | Resultado | Evidência |
+|---|---|---|---|
+| 1 | boot do servidor | **PASS** | `Forge Mod Loader has successfully loaded 19 mods`; `Done (25,516s)`; `RCON running on 0.0.0.0:25576` |
+| 2 | transformação AM2 no servidor | **PASS** | `Core: Altering definition of net.minecraft.network.play.server.S1DPacketEntityEffect` (02:16:43) |
+| 3 | cliente com os mesmos JARs | **PASS** | `Fully Loaded!` (02:20:44); `Transforming ...` no cliente; `TestPlayer joined the game` (02:20:54) |
+| 4 | ganho LONG | **PASS** | `/jrmctp 5000000000` → `TP adding 5000000000 success`; NBT `jrmcTpL = 9000000000` após novo ganho de 9e9 |
+| 5 | gasto LONG | **PASS** | `/jrmctp -5000000000` → `TP take away 5000000000 success` |
+| 6 | gasto acima do saldo | **PASS** | `/jrmctp -10000000000` com 9e9 → `TP insuficiente: precisa de 10000000000, saldo atual 9000000000. Gasto cancelado.`; sem `success`; NBT inalterado |
+| 7 | valor inválido | **PASS** | 20 dígitos → `NumberFormatException` em `ComJrmctp`, `Couldn't process command`, saldo intocado |
+| 8 | espelho INT em saldo pequeno | **PASS** | saldo 100: `jrmcTpL=100`/`jrmcTpint=100`; após recusa de 10.000, **ambos continuam 100** |
+| 9 | efeito de poção (caminho AM2) | **PASS** | `Given Speed (ID 1) * 2 … 600 seconds` e `Given Strength (ID 5) * 1`; sem erro de pacote |
+| 10 | reconexão com efeito ativo | **PASS** | `kick` → relogin em 20 s; NBT após rejoin: `jrmcTpL = 9000000000`, `ActiveEffects` com Speed/Strength (≈11.800 ticks), sem crash report |
+
+### I.3 Modpack completo (34 mods no cliente)
+
+- Cliente `nntdarkmp_testD`: 34 JARs (inclui `CodeChickenLib` em subpasta `1.7.10/`), todos os três
+  JARs finais. Log: `Forge Mod Loader has successfully loaded 42 mods` (34 JARs + FML/Forge).
+- Servidor `AUDITORIA_DBC/DEFINITIVE_PACK34_Server`: 28 JARs / **36 mods** carregados
+  (`Done (26,453s)`), porta 25567, RCON 25577. Seis JARs **client-only** foram isolados em
+  `mods_clientonly_excluded/` porque derrubam servidor dedicado no proxy/preInit — cada um com crash
+  report próprio:
+
+| JAR excluído | Falha real no servidor |
+|---|---|
+| `1.7.10-Fullbright-v1.2.jar` | `ClassNotFoundException` no `ProxyInjector` (proxy vazio) |
+| `InGameAccountSwitcher-Forge-1.7-8.0.1.jar` | idem |
+| `JourneyMap-Mod-1.7.10-FairPlay.jar` | idem |
+| `necrotempus-1.3.6.jar` | idem |
+| `crowHPBar-1.0.jar` | `NoClassDefFoundError: net/minecraft/client/renderer/RenderGlobal` em `mainRegistry.preInit` |
+| `1.7.10DamageIndicatorsMod-3.2.3.jar` | `NoClassDefFoundError` em `DamageIndicatorsMod.server.DIProxy` |
+
+Esses seis não são artefatos do NanatsuCore e não têm correção possível sem alterar mods de
+terceiros; a limitação é do pacote (mods de cliente). O cliente com os 34 carrega e **conecta** ao
+servidor (handshake aceito; o FML apenas lista a diferença).
+
+| # | Verificação no pack | Resultado | Evidência |
+|---|---|---|---|
+| 1 | 42 mods no cliente | **PASS** | `successfully loaded 42 mods`; `Fully Loaded!` |
+| 2 | 36 mods no servidor | **PASS** | `successfully loaded 36 mods` |
+| 3 | transformação AM2 no pack | **PASS** | `Altering definition of …S1DPacketEntityEffect` (02:28:48) |
+| 4 | jogador conectado | **PASS** | `TestPlayer joined the game` (02:31:24) |
+| 5 | TP LONG no pack | **PASS** | 5e9 ganho/gasto, 9e9 ganho; NBT `jrmcTpL = 9000000000` |
+| 6 | recusa + espelho | **PASS** | recusa de 10.000 com saldo 100; NBT `jrmcTpL=100`, `jrmcTpint=100` antes e depois |
+| 7 | reconexão | **PASS** | relogin em 42 s (02:33:27); efeitos Speed/Strength preservados; nenhum crash report novo |
+| 8 | conflitos conhecidos | **sem mudança** | `AM2_at.cfg` ausente, `NPCDBCLateMixins` rejeitado como plugin, id de encantamento 100 (CustomNPCs × AM2) — não fatais, já documentados |
+
+### I.4 Pendências estritamente manuais (não executadas nesta rodada)
+
+Nada abaixo pode ser feito sem interação humana no cliente (o projeto proíbe entrada sintética):
+
+1. **Mensagem de recusa vista pelo jogador:** o comando foi executado por RCON, então a mensagem
+   voltou ao console RCON. Falta o jogador digitar `/jrmctp -10000` com saldo 100 e ver o texto
+   vermelho no chat.
+2. **Compras de atributos 1/10/100/1000 pela GUI:** custo exibido = débito, atributo atualizado e
+   recusa sem saldo.
+3. **Compra de técnica** pela árvore.
+4. **Conjuração de magia do AM2 com os JARs finais:** a sessão de 2026-12-06 (§D.3.1) usou a build
+   anterior.
+5. HUD com saldo alto: já confirmada pelo responsável (§C.16).
 
 ---
 
