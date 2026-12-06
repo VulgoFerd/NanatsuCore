@@ -93,9 +93,7 @@ def prepare_world(world_arg, dry_run=False, diff=False, atomic=False):
     ledger_path = os.path.join(broot, jn.LEDGER_NAME)
 
     try:
-        sch_issues = jn.schema_probe(world_arg)
-        for si in sch_issues:
-            print("AVISO schema: %s" % si)
+        jn.schema_probe(world_arg)
     except Exception:
         pass
 

@@ -73,9 +73,7 @@ def restore_world(world_arg, dry_run=False, diff=False, atomic=False):
         raise jn.RollbackError("ledger nao encontrado em %s (rode rollback_prepare.py antes)" % ledger_path)
 
     try:
-        sch_issues = jn.schema_probe(world_arg)
-        for si in sch_issues:
-            print("AVISO schema: %s" % si)
+        jn.schema_probe(world_arg)
     except Exception:
         pass
 
@@ -128,7 +126,8 @@ def restore_world(world_arg, dry_run=False, diff=False, atomic=False):
         ledger = jn.load_ledger(ledger_path)
 
         restored = 0
-        restored_names = []
+        touched_names = []
+        touched_base = {}
         try:
             for name, entry in sorted(ledger["files"].items()):
                 path = os.path.join(data_dir, name)
@@ -147,6 +146,7 @@ def restore_world(world_arg, dry_run=False, diff=False, atomic=False):
                     print("keep  %-40s ja restaurado em %s" % (name, prep_entry.get("restored_at")))
                     continue
 
+                touched_names.append(name)
                 excess = int(prep_entry.get("excess") or 0)
                 txid_prepare = prep_entry.get("txid")
 
@@ -178,6 +178,7 @@ def restore_world(world_arg, dry_run=False, diff=False, atomic=False):
 
                 balance_after_expected = None
                 base = authority if authority is not None else mirror
+                touched_base[name] = base
                 balance_after_expected = base + excess
                 if balance_after_expected > LONG_MAX:
                     balance_after_expected = LONG_MAX
@@ -256,7 +257,6 @@ def restore_world(world_arg, dry_run=False, diff=False, atomic=False):
                 jn.write_journal(world_arg, jentry)
 
                 restored += 1
-                restored_names.append(name)
                 if diff:
                     print("     diff: jrmcTpL: %s -> %s" % (base, new_balance))
                     print("     diff: jrmcTpint: %s -> %s" % (mirror, min(new_balance, INT_MAX)))
@@ -265,11 +265,13 @@ def restore_world(world_arg, dry_run=False, diff=False, atomic=False):
             print("\n%d arquivo(s) restaurado(s)" % restored)
         except Exception as e:
             if atomic:
-                for rname in restored_names:
+                for rname in touched_names:
                     rpath = os.path.join(data_dir, rname)
                     # determina o mirror pre-restore (stock) para reverter o NBT
+                    balance_before = touched_base.get(rname)
                     rprep = (ledger.get("files", {}) or {}).get(rname, {})
-                    balance_before = rprep.get("balance_before_restore")
+                    if balance_before is None:
+                        balance_before = rprep.get("balance_before_restore")
                     if balance_before is None:
                         # fallback: procura no journal de restore COMMITTED
                         for j in jn.list_journals(world_arg):
