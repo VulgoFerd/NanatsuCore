@@ -17,7 +17,7 @@ Data: 2026-12-06. Escopo: exclusivamente o sistema de rollback
 | R7 | Sem recuperação após crash | Nenhum mecanismo para concluir ou reverter operações interrompidas. |
 | R8 | Ledger antigo sem migração | Entradas sem `txid`/`state` eram tratadas de forma inconsistente. |
 
-## 2. Alterações realizadas
+## 2. Alterações realizadas (primeira versão)
 
 - `bigtp_nbt.py`: `save()` delega a `atomic_save()` (temp + fsync + `os.replace` + fsync do diretório). Leitura mantida tipada (preserva TAG_Int vs TAG_Long).
 - `bigtp_journal.py` (novo): lock por mundo (`O_CREAT|O_EXCL`), escrita atômica de texto/bytes, SHA-256, journal por transação, `load_ledger`/`save_ledger` com migração segura, `recover_pending` (prepare/restore), `migrate_old_ledger`.
@@ -26,7 +26,7 @@ Data: 2026-12-06. Escopo: exclusivamente o sistema de rollback
 - `ROLLBACK_PROCEDURE.md`: reescrito com protocolo, estados, recuperação, conflitos, exemplos, "nunca fazer manualmente", hashes.
 - `ROLLBACK_SECURITY_AUDIT.md`: este documento.
 
-## 3. Testes executados
+## 3. Testes executados (primeira versão)
 
 Suíte: `BIGTP_REBUILD/tools/tests/test_rollback.py`.
 
@@ -35,17 +35,61 @@ Ran 18 tests in 1.844s
 OK
 ```
 
-Cobertura:
+## 4. Segunda auditoria (commit `e7e7a1e`) — cinco pendências corrigidas
 
-- `TestBasic` (5): round-trip prepare/restore, idempotência de prepare, idempotência de restore, TP > 2^31 preservado, valor baixo sem excesso.
-- `TestCrashRecovery` (6): injeção de falha em `after_backup`, `after_journal_prepared`, `after_nbt_write`, `after_nbt_verify`, `after_ledger_commit` + verificação de não-duplicação.
-- `TestCrashRestore` (1): falha em `after_nbt_write` na restauração + recuperação.
-- `TestIntegrity` (5): ledger corrompido, backup com hash divergente, modificação externa, lock de concorrência, migração de ledger antigo.
-- `TestNBTTypePreservation` (1): tipos TAG_Int/TAG_Long preservados.
+A revisão estática identificou cinco pendências, todas corrigidas e cobertas por testes:
 
-Todos os testes usam arquivos reais em diretório temporário (sem mocks para persistência).
+1. **Proteção contra duplicação no restore**
+   - `restore_world` agora exige estado compatível com a preparação (NBT sem autoridade LONG).
+   - Recusa autoridade LONG já existente, salvo se for a mesma transação já concluída
+     (idempotência por flag `restored`).
+   - Vincula a restauração ao `txid` original do prepare (`txid_prepare` obrigatório).
+   - Teste `test_second_sum_impossible` comprova que uma segunda soma é impossível.
 
-## 4. Cenários de falha simulados
+2. **Integridade do backup**
+   - `_ensure_backup` nunca aceita backup existente sem comprovar correspondência com o
+     playerdata original (hash registrado ou, para backups antigos, igualdade byte a byte).
+   - Backup antigo sem hash confiável bloqueia a operação e exige resolução explícita.
+   - Criação do backup via `_atomic_backup` (temp + fsync + `os.replace`) — recuperável
+     após interrupção.
+   - Testes: `test_backup_hash_mismatch`, `test_backup_old_without_hash_blocked`.
+
+3. **Segurança do lock**
+   - Lock não é removido por idade. `_pid_alive` verifica se o proprietário está vivo
+     (POSIX `os.kill(pid,0)` com fallback `tasklist` no Windows).
+   - Remoção apenas se o PID for conhecido e morto. PID vivo ou desconhecido → aguarda.
+   - Token por instância evita que duas instâncias assumam o mesmo lock.
+   - Testes: `test_lock_not_removed_by_age_alone`, `test_lock_removed_when_owner_dead`,
+     `test_concurrency_lock`.
+
+4. **Integridade dos testes**
+   - Asserções vagas substituídas por verificações reais (`test_external_modification_suspect`
+     agora verifica journals; `test_backup_hash_mismatch` verifica a exceção).
+   - Injeção de falha em todas as etapas críticas de restore:
+     `after_journal_prepared`, `after_nbt_write`, `after_nbt_verify`, `after_ledger_commit`.
+   - Restore com excesso zero interrompido após a gravação do NBT
+     (`test_restore_excess_zero_interrupted_after_nbt_write`).
+   - Saldo, autoridade, espelho, journal e ledger verificados após cada recuperação.
+
+5. **Dry-run realmente somente leitura**
+   - `prepare_world`/`restore_world` com `--dry-run` não executam migração, recuperação
+     nem escrita. Se houver transação pendente, informa e retorna.
+   - Testes `test_dry_run_does_not_modify` e `test_restore_dry_run_does_not_modify`
+     comparam snapshot (hashes + tamanhos) de todos os arquivos antes e depois.
+
+## 5. Testes executados (segunda versão)
+
+Suíte: `BIGTP_REBUILD/tools/tests/test_rollback.py`.
+
+```
+Ran 30 tests in 4.035s
+OK
+```
+
+Cobertura total: 30 testes, arquivos reais em diretório temporário, injeção de falha em
+5 etapas do prepare + 4 do restore.
+
+## 6. Cenários de falha simulados
 
 | Etapa de falha | Resultado observado |
 |---|---|
@@ -54,17 +98,34 @@ Todos os testes usam arquivos reais em diretório temporário (sem mocks para pe
 | `after_nbt_write` | NBT pode estar alterado; recuperação re-aplica ou completa; sem dupe. |
 | `after_nbt_verify` | NBT alterado e verificado; recuperação completa o ledger/journal. |
 | `after_ledger_commit` | Ledger COMMITTED; journal pendente; reexecução é no-op. |
+| Restore `after_journal_prepared` | Recuperação re-aplica ou completa; sem dupla devolução. |
 | Restore `after_nbt_write` | Recuperação re-aplica ou completa; sem dupla devolução. |
+| Restore `after_nbt_verify` | Recuperação completa; saldo final correto. |
+| Restore `after_ledger_commit` | Idempotente; saldo inalterado na segunda execução. |
+| Restore excesso zero interrompido | Saldo preservado (1000); sem duplicação. |
 
-## 5. Evidências de integridade
+## 7. Evidências de integridade
 
 - Hashes SHA-256 registrados para original, backup e modificado em cada transação.
 - Lock impede concorrência (teste `test_concurrency_lock`).
 - Migração de ledger antigo preserva entradas e gera journals (`test_old_ledger_migration`).
-- TP acima de 2^31 (2.996.220.978) preservado após prepare+restore (`test_tp_above_int_max_preserved_after_restore`).
+- TP acima de 2^31 (2.996.220.978) preservado após prepare+restore.
 - Idempotência comprovada: segunda execução de prepare/restore não altera o saldo.
+- Dry-run comprovadamente não altera nenhum arquivo (hashes + tamanhos).
 
-## 6. Hashes dos JARs (antes e depois)
+## 8. Riscos residuais
+
+- **Perda inevitável do excesso acima de 2^31 durante a janela stock:** o espelho `TAG_Int`
+  não comporta valores acima de 2.147.483.647. O excesso é devolvido apenas quando o BigTP
+  retorna. Documentado em `ROLLBACK_PROCEDURE.md` §5.
+- **Multiplayer não testado em ambiente real:** a suíte cobre o comportamento por arquivo,
+  mas não foi exercitada com N jogadores simultâneos em servidor real.
+- **Resolução manual de `SUSPECT`:** transações em estado `SUSPECT` exigem intervenção
+  humana; o sistema não tenta resolver automaticamente (por segurança).
+- **Backup externo não automatizado:** o procedimento assume que o operador copia
+  `bigtp_rollback_backup/` junto com o mundo em caso de migração de servidor.
+
+## 9. Hashes dos JARs (inalterados)
 
 Os JARs funcionais não foram tocados em nenhuma etapa. Hashes idênticos:
 
@@ -82,23 +143,12 @@ JARs originais (stock) também inalterados:
 | `JRMCore-v1.3.51-original.jar` | `0614265d665b6e60456d460255c1488377cad1200ad6bd9444128d835fc28946` |
 | `npcdbc-1.2.1-hotfix1.jar` | `1711c81fb2258eb9a66e3301ab46f85c90f2248cc2733b1ed5103cadfdb5a60e` |
 
-## 7. Riscos residuais
-
-- **Perda inevitável do excesso acima de 2^31 durante a janela stock:** o espelho `TAG_Int`
-  não comporta valores acima de 2.147.483.647. O excesso é devolvido apenas quando o BigTP
-  retorna (passo 4.4). Documentado em `ROLLBACK_PROCEDURE.md` §5.
-- **Multiplayer não testado em ambiente real:** a suíte cobre o comportamento por arquivo,
-  mas não foi exercitada com N jogadores simultâneos em servidor real.
-- **Resolução manual de `SUSPECT`:** transações em estado `SUSPECT` exigem intervenção
-  humana; o sistema não tenta resolver automaticamente (por segurança).
-- **Backup externo não automatizado:** o procedimento assume que o operador copia
-  `bigtp_rollback_backup/` junto com o mundo em caso de migração de servidor.
-
-## 8. Veredito final
+## 10. Veredito final
 
 **APROVADO COM RESSALVAS**
 
-Todos os critérios transacionais foram atendidos e demonstrados por 18 testes automatizados
-com arquivos reais e injeção de falha em 5 etapas. Não existem falhas críticas de perda,
-duplicação ou corrupção de TP. As ressalvas listadas na seção 7 são limitações documentadas,
-não falhas críticas. Nenhuma segurança absoluta é declarada sem evidência.
+Todos os critérios transacionais foram atendidos e demonstrados por 30 testes automatizados
+com arquivos reais e injeção de falha em 5 etapas do prepare + 4 do restore. Não existem
+falhas críticas de perda, duplicação ou corrupção de TP. As ressalvas listadas na seção 8
+são limitações documentadas, não falhas críticas. Nenhuma segurança absoluta é declarada
+sem evidência.
