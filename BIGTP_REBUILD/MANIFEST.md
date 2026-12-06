@@ -1,3 +1,7 @@
+> **HISTÓRICO — SUPERADO PELA HOMOLOGAÇÃO FINAL DE 06/12/2026.** Hashes de `dist/` neste
+> manifesto são da build inicial; os hashes finais homologados estão em `FINAL_HOMOLOGATION_REPORT.md`
+> §I.1 e `FINAL_FREEZE_REPORT.md`.
+
 # BigTP Rebuild — Manifesto de Artefatos e Procedência
 
 **Gerado em:** 2026-11-20

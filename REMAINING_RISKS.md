@@ -1,6 +1,6 @@
 # Riscos residuais — NanatsuCore / BigTP
 
-Atualizado em 2026-12-04 (rodada 3). Só entra aqui risco **não eliminado** ou **não comprovável** no
+Atualizado em 2026-12-04 (rodada 3). Classificação final e veredito em `FINAL_FREEZE_REPORT.md` (G/H). Só entra aqui risco **não eliminado** ou **não comprovável** no
 ambiente. Nada sai daqui sem teste e evidência registrados.
 
 Regra de leitura: risco "mitigado" significa que o dano foi limitado e registrado, **não** que o

@@ -1,12 +1,16 @@
 # Instalação e rollback — BigTP
 
-## 1. JARs necessários (conjunto compatível único — build 2026-12-05)
+## 1. JARs necessários (conjunto compatível único — build homologado 2026-12-06)
 
 | Arquivo | Bytes | SHA-256 |
 |---|---:|---|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.582.928 | `ba14cbf6c0d80a3195bdce6b131fcc67d9e0eb5d1950884d79ae744faa336198` |
-| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.160.291 | `ad395c0429a244f810102bd5451014f512102a6b7a91ac6d963155fbf5156dff` |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.583.343 | `cb1823108d8664a476a51931141760f2ad6ed53d3f5118a40afca69f0d48d5e3` |
+| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.160.642 | `bb7f4380574675073ccc73d80668ad4b82ff3e52cc250bdedb1526a94c0e31db` |
 | `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | 15.177.093 | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` |
+
+Valores antigos (`ba14cbf6…` / `ad395c04…`, 2.582.928 / 5.160.291 B) pertenciam a um build
+intermediário anterior e foram superados pela homologação final de 06/12/2026. Ver
+`FINAL_HOMOLOGATION_REPORT.md` §A.2 e §I.1.
 
 Mudanças desta build em relação à de 2026-12-04: `AttributeCost` passou a reproduzir a fórmula
 original do JRMCore (antes calculava `perPoint × atributos positivos`), `JRMCoreH.round` é
@@ -153,6 +157,22 @@ mesmo), mas o par deve ser atualizado junto.
 
 Esse build **não** tem cabeçalho de protocolo: cliente e servidor precisam ser trocados juntos, e o
 servidor não valida versão.
+
+## 6.1 Limitação formal do rollback: ciclo único por jogador/mundo
+
+O utilitário de rollback (BIGTP_REBUILD/tools/rollback_prepare.py /
+rollback_restore.py) suporta formalmente **um único ciclo** `prepare → restore` por
+jogador/mundo. Depois de um ciclo concluído (`restored = true` no ledger), uma segunda
+`prepare` para o mesmo mundo é **rejeitada** com `InconsistentState` (mensagem "ciclo unico:
+... ja foi restaurado em ciclo anterior") **antes** de qualquer escrita: nenhum playerdata,
+ledger, backup ou journal é modificado.
+
+Essa decisão (Alternativa B) foi tomada por menor risco operacional: suportar múltiplos ciclos
+exigiria TXID independente por transação, backups independentes e recuperação individual,
+aumentando o risco de corrupção do ledger sem benefício operacional comprovado. Para iniciar um
+novo ciclo, restaure o mundo a partir do backup integral e rode o procedimento do zero.
+
+Cobertura: `BIGTP_REBUILD/tools/tests/test_rollback.py` — `TestSingleCycle.test_second_prepare_rejected`.
 
 ## 7. Resolução de conflitos de mods duplicados
 

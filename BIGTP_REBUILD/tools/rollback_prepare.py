@@ -116,6 +116,20 @@ def prepare_world(world_arg, dry_run=False):
         jn.migrate_old_ledger(world_arg)
         ledger = jn.load_ledger(ledger_path)
 
+        # Ciclo unico formal (Alternativa B): uma vez concluido um ciclo
+        # prepare+restore para um jogador, um novo prepare e recusado com
+        # mensagem clara, sem modificar playerdata, ledger, backups ou journals.
+        for name in sorted(os.listdir(data_dir)):
+            if not name.endswith(".dat"):
+                continue
+            entry = ledger["files"].get(name, {})
+            if entry.get("restored") is True:
+                raise jn.InconsistentState(
+                    "ciclo unico: %s ja foi restaurado em ciclo anterior "
+                    "(txid=%s, restaurado_em=%s); prepare repetido nao e suportado. "
+                    "Use um backup novo do mundo para iniciar outro ciclo."
+                    % (name, entry.get("txid"), entry.get("restored_at")))
+
         changed = 0
         for name in sorted(os.listdir(data_dir)):
             if not name.endswith(".dat"):

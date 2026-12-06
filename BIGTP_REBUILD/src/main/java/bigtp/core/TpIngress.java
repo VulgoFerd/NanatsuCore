@@ -19,10 +19,13 @@ import java.util.concurrent.atomic.AtomicLong;
  *       behaves like the original one-event cap.</li>
  * </ul>
  *
- * <p>Everything else is <em>not</em> solved here on purpose: the reward value itself is computed
- * by the client in the original design, so a modified client can still repeat a valid packet.
- * Server-side authoritativeness for that path would require recomputing the reward server-side,
- * which JRMCore does not expose. See {@code COMPATIBILITY_MATRIX.md} / {@code REMAINING_RISKS.md}.
+ * <p>Everything else is <em>not</em> solved here on purpose: the reward value itself is born on the
+ * server, from {@code JRMCoreConfig.ssc} (see {@code REMAINING_RISKS.md} R2 — the client only sends
+ * the purchase code and packet type 80; the value comes from {@code parseInt(sscEntry.substring(2))}
+ * server-side). What a modified client can still do is repeat a valid request; the per-event cap
+ * (2e9) and the use counter / remote response remain the defences, and {@code TpIngress} makes any
+ * repetition visible in {@code bigtp-debug.log}. See {@code COMPATIBILITY_MATRIX.md} /
+ * {@code REMAINING_RISKS.md}.
  */
 public final class TpIngress {
 

@@ -1,3 +1,9 @@
+> **HISTÓRICO — SUPERADO PELA HOMOLOGAÇÃO FINAL DE 06/12/2026.** Este relatório corresponde a uma
+> build intermediária (hashes antigos de JRMCore/NPCDBC). A referência atual é
+> `FINAL_HOMOLOGATION_REPORT.md` e `FINAL_FREEZE_REPORT.md`. Hashes finais dos JARs:
+> JRMCore `cb182310…d48d5e3` (2.583.343 B), NPCDBC `bb7f4380…c0e31db` (5.160.642 B),
+> DragonBlockC `3fdbf8c5…09c54e` (15.177.093 B).
+
 # NanatsuCore — Relatório final de correção e homologação
 
 **Data:** 2026-12-05

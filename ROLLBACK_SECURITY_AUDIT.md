@@ -122,9 +122,13 @@ A revisão estática identificou cinco pendências, todas corrigidas e cobertas 
 Suíte: `BIGTP_REBUILD/tools/tests/test_rollback.py`.
 
 ```
-Ran 48 tests in 5.736s
+Ran 51 tests in 5.687s
 OK
 ```
+
+Ciclo único formal: `TestSingleCycle.test_second_prepare_rejected` (2 testes) valida a rejeição
+clara do segundo `prepare` após um ciclo concluído, sem modificar playerdata, ledger, backups ou
+journals.
 
 Cobertura total: 48 testes, arquivos reais em diretório temporário, injeção de falha em
 5 etapas do prepare + 4 do restore, além de cenários de alterações legítimas durante a

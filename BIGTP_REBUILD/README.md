@@ -1,3 +1,6 @@
+> **HISTÓRICO — SUPERADO PELA HOMOLOGAÇÃO FINAL DE 06/12/2026.** Este README descreve o estado
+> inicial do projeto. A referência atual é `FINAL_HOMOLOGATION_REPORT.md` e `FINAL_FREEZE_REPORT.md`.
+
 # BIGTP_REBUILD — nova implementação do BigTP
 
 Reimplementação independente do BigTP para **Minecraft 1.7.10 / Forge 10.13.4.1614 / Java 8**,

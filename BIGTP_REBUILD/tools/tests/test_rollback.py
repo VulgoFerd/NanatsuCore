@@ -734,5 +734,37 @@ class TestDryRunReadOnly(unittest.TestCase):
         self.assertEqual(h0, h1)
         self.assertEqual(d0, d1)
 
+class TestSingleCycle(Base):
+    """Formalizacao da Alternativa B: ciclo unico por jogador/mundo."""
+
+    def test_second_prepare_rejected(self):
+        rp.prepare_world(self.world)
+        rr.restore_world(self.world)
+
+        ledger_path = os.path.join(jn.backup_root(self.world), jn.LEDGER_NAME)
+        backup_path = os.path.join(jn.backup_root(self.world), self.name)
+        broot = jn.backup_root(self.world)
+        h_path = jn.sha256_file(self.path)
+        h_ledger = jn.sha256_file(ledger_path)
+        h_backup = jn.sha256_file(backup_path)
+        files_before = sorted(os.listdir(broot))
+
+        with self.assertRaises(jn.InconsistentState) as ctx:
+            rp.prepare_world(self.world)
+        self.assertIn("ciclo", str(ctx.exception).lower())
+
+        # Nenhuma modificacao: playerdata, ledger, backup e listagem do diretorio.
+        self.assertEqual(jn.sha256_file(self.path), h_path)
+        self.assertEqual(jn.sha256_file(ledger_path), h_ledger)
+        self.assertEqual(jn.sha256_file(backup_path), h_backup)
+        self.assertEqual(sorted(os.listdir(broot)), files_before)
+
+    def test_second_prepare_rejected_dry_run_no_raise(self):
+        rp.prepare_world(self.world)
+        rr.restore_world(self.world)
+        # dry-run nao deve levantar; apenas informa e retorna.
+        rp.prepare_world(self.world, dry_run=True)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

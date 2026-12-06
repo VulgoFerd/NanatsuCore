@@ -1,3 +1,6 @@
+> **HISTÓRICO — SUPERADO PELA HOMOLOGAÇÃO FINAL DE 06/12/2026.** Roteiro da rodada de 2026-12-04.
+> A execução final está em `FINAL_HOMOLOGATION_REPORT.md` §I.
+
 # Homologação individual — roteiro reproduzível (1 jogador)
 
 **Escopo:** validar os três JARs de `dist/` (build 2026-12-04, rodada 3) em um servidor descartável,
