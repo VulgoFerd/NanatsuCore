@@ -275,10 +275,11 @@ aberta, sem alteração de código por suspeita.
 - ~~HUD visual com saldo acima de 2^31~~ — **confirmada em 2026-12-06**: saldo alto exibido por
   extenso (a HUD lê `curTPLong`); o espelho `jrmcTpint` continua INT e satuável em telas que leiam
   só ele.
-- ~~Compra de técnica pela árvore de técnicas~~ — **executada em 2026-12-06**: skill concedida e
-  elevada de nível em jogo; `SKILLSYNC` debitou 117.350 TP e o playerdata gravou `2996375378`. O
-  `dbcskill` só concedeu a skill (caminho de administrador, sem cobrança); o débito provado é o do
-  level-up.
+- ~~Compra de técnica pela árvore de técnicas~~ — **executada em 2026-12-06**, em duas rodadas
+  pela aba **Skills** da ficha (tecla `V`): 117.350 TP às 02:43 e 154.400 TP às 03:09–03:10,
+  sempre com `SKILLSYNC` por nível e `jrmcSSlts` terminando com 19 skills; playerdata gravou
+  `2996220978`. O `dbcskill` só criou a skill `Endurance` (caminho de administrador, sem cobrança) —
+  todo nível posterior foi comprado pela árvore.
 - ~~Magia do AM2 conjurada~~ — **executada em 2026-12-06** (§6) e **repetida com os JARs novos e o
   modpack completo**: buff e projétil, sem exceção em nenhum lado.
 - ~~Efeito do AM2 visível na tela~~ — buff ativo com 14 eventos

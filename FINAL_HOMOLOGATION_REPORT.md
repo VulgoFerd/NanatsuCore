@@ -497,7 +497,7 @@ sintética foi injetada.
 |---|---|---|---|
 | 1 | recusa do `/jrmctp` vista no chat | **PASS** | `bigtp-debug.log` 02:40:25.174 → `TPREFUSE requested=4000000000 balance=3000000100`; o jogador confirmou o texto vermelho `TP insuficiente: precisa de 4000000000, saldo atual 3000000100. Gasto cancelado.` e nenhum débito |
 | 2 | compras de atributo 1/10/100/1000 pela GUI | **PASS** | sete `ATTR spend` na cadeia contínua `before`→`after` (tabela abaixo); HUD atualizou os valores a cada compra, sem crash |
-| 3 | técnica / skill com débito de TP | **PASS** | `TestPlayer has received skill Endurance to lvl 1` (02:42:58) e `SKILLSYNC` de 02:43:10 a 02:43:14 drenando 117.350 TP até `2996375378`; playerdata gravou exatamente esse valor |
+| 3 | compra de skill pela aba **Skills** da ficha (tecla `V`, Data Sheet) | **PASS** | duas rodadas de compra: 02:43:10–02:43:14 (117.350 TP) e 03:09:40–03:10:15 (154.400 TP no total, 122.100 deles no recorte do log) — `SKILLSYNC` a cada nível e `jrmcSSlts` final com 19 skills (§I.5) |
 | 4 | conjuração AM2 (buff + projétil) | **PASS** | buff ativo com 14 eventos `arsmagica2:misc.event.mana_shield_block` no cliente (02:49:51–02:50:13), `curMana` em regeneração, nenhuma exceção em cliente ou servidor; projétil disparado sem erro observável |
 
 Cadeia de débitos de atributo (`bigtp-debug.log`, campos `mode`/`cost` do `TpAccess.spendAttrUpgrade`):
@@ -526,9 +526,27 @@ Observações não bloqueantes desta sessão:
 - `arsmagica2:misc.event.mana_shield_block` sai como `Unable to play unknown soundEvent` no cliente:
   evento de som do AM2 não registrado no 1.7.10. É aviso de áudio, não afeta o efeito (que seguiu
   ativo por mais de 20 s) e não gera exceção.
-- A skill `Endurance` foi **concedida por comando** (`dbcskill`) e depois elevada de nível em jogo;
-  o que se valida aqui é o caminho de **débito de TP do level-up** (`SKILLSYNC`), não a compra da
-  skill pela árvore — conceder skill por comando é caminho de administrador e não cobra TP.
+- A skill `Endurance` foi concedida por comando (`dbcskill`) e, a partir dela, todos os níveis
+  foram comprados pela aba **Skills** — que é o caminho cobrado em TP. O `dbcskill` só entra na
+  criação da skill; ele não cobra. Detalhamento da segunda rodada em §I.5.
+
+### I.5 Segunda sessão do mesmo dia — compra pela aba Skills (fecha o último ponto)
+
+Segunda subida do pack (servidor 25567, cliente conectado 03:04:03, `TestPlayer` op 4) para
+confirmar explicitamente a compra pela árvore, não só o level-up. Resultado:
+
+| Verificação | Resultado | Evidência |
+|---|---|---|
+| ficha abre pela tecla `V` (Data Sheet) e a aba Skills aceita compra | **PASS** | compras registradas em `bigtp-debug.log` de 03:09:40.766 a 03:10:15.329 |
+| custo = débito, em cada nível | **PASS** | 111 eventos `SKILLSYNC` encadeados, débitos de 40/50/60/200/250/300/400/600/800/5.000/25.000 TP conforme o nível; saldo 2.996.375.378 → 2.996.252.978 no recorte |
+| skills efetivamente aprendidas/leveladas | **PASS** | `jrmcSSlts` final = `EN9,FZ9,JP9,DS9,FL9,OC9,KS9,MD9,KK9,GF0,OK9,KP9,KF9,KB9,DF9,KI9,UI2,IT9,GD0` (19 skills) |
+| persistência após shutdown | **PASS** | playerdata gravou `jrmcTpL = 2996220978`: 2.996.375.378 − 2.996.220.978 = **154.400 TP** gastos, sendo 122.100 no recorte do log e 32.300 depois do último `SKILLSYNC` lido |
+| erros / crash | **nenhum** | só `JRMC has blocked an action at ID:10 … for: KS9/MD9/KK9/IT9/KI9/DF9` (registro de acionamento de skill, não exceção) e nenhum crash report novo |
+
+Teclas usadas: `V` abre a ficha (keybind `Data Sheet`, código LWJGL 47); a compra é na aba
+**Skills** da mesma tela, com custo em TP e requisito de Mind por nível. O servidor e o cliente
+foram encerrados depois (`stop` por RCON + fechamento do cliente), com 25566/25567/25576/25577
+livres e a sessão da 25565 intacta.
 
 ## J. Encerramento
 
