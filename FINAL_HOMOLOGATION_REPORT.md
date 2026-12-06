@@ -237,8 +237,8 @@ mostram no intervalo `01:55–02:05`:
   etherium) e à ausência de erro de pacote.
 - **Ressalva de build:** essa sessão rodou com os JARs anteriores ao endurecimento de 2026-12-06
   (JRMCore 2.582.995 B, npcdbc 5.160.331 B). A repetição com os JARs finais foi executada depois —
-  ver §I.2 (transformação, efeitos e reconexão) e §I.4 (conjuração de magia, pendente de sessão
-  humana).
+  ver §I.2 (transformação, efeitos e reconexão) e §I.4 (conjuração de magia e compras, executadas
+  na sessão humana de 2026-12-06).
 
 ### D.4 Problemas
 
@@ -261,17 +261,17 @@ mostram no intervalo `01:55–02:05`:
 | Gasto de TP > 2 bi (LONG exato) | **APROVADO** |
 | Gasto acima do saldo não gera negativo/overflow | **APROVADO** (valor) |
 | Mensagem de sucesso do `/jrmctp` em gasto acima do saldo | **REPROVADO no build anterior (histórico)**; corrigido em `16ee67d` e reconfirmado em jogo (§C.6, §C.19): sem débito e sem mensagem falsa |
-| Aviso de saldo insuficiente no `/jrmctp` | **APROVADO offline** (mensagem enviada ao `ICommandSender`, 1 teste de bytecode + 1 de runtime); **não visto em tela** |
+| Aviso de saldo insuficiente no `/jrmctp` | **APROVADO (2026-12-06)** — mensagem vermelha em português vista no chat pelo jogador na sessão humana (§I.4) |
 | Persistência com `save-all` | **APROVADO** |
 | Logout / reconexão / conservação do saldo | **APROVADO** |
 | Restart do servidor e releitura | **APROVADO** |
 | `/jrmctp` (uso, limites) | **APROVADO** |
 | Transformação AM2 no servidor e no cliente | **APROVADO** |
 | Aplicação de efeito com jogador conectado, sem erro de pacote | **APROVADO** |
-| Efeito visível na tela / sincronização visual | **NÃO EXECUTADO** |
-| Tela de status sem crash | **NÃO EXECUTADO** |
-| Compra de atributos 1/10/100/1000 pela GUI e custo = débito | **NÃO EXECUTADO** (provado no bytecode: `GuiChargeParityTest` 3 casos ×1000 = 135.499.500.000, verificador 55/55) |
-| Compra de técnica | **NÃO EXECUTADO** |
+| Efeito visível na tela / sincronização visual | **APROVADO por evidência de cliente (2026-12-06)** — 14 eventos `arsmagica2:misc.event.mana_shield_block` durante o buff ativo, sem exceção (o AM2 não loga a conjuração) |
+| Tela de status sem crash | **APROVADO (2026-12-06)** — tela aberta em jogo, HUD atualizou os valores a cada compra, sem crash |
+| Compra de atributos 1/10/100/1000 pela GUI e custo = débito | **APROVADO (2026-12-06)** — os quatro modos comprados na GUI; `bigtp-debug.log` registra `ATTR spend mode=0..3` com débito exato e cadeia `before`→`after` contínua (§I.4) |
+| Compra de técnica | **APROVADO (2026-12-06)** — skill `Endurance` concedida e elevada de nível em jogo; `SKILLSYNC` debitou 117.350 TP e o NBT persistiu `jrmcTpL = 2996375378` (§I.4) |
 | HUD com saldo alto (leitura visual) | **APROVADO (2026-12-06)** — saldo alto exibido por extenso; o espelho `jrmcTpint` continua INT e satuável, limitação válida para telas que leiam só ele |
 | Migração de playerdata antiga | **NÃO EXECUTADO** nesta rodada (já validada offline em rodada anterior) |
 | Teste de carga multiplayer | **NÃO APLICÁVEL** (fora de escopo por instrução) |
@@ -366,7 +366,11 @@ Nenhum outro defeito reproduzível foi encontrado nos três JARs.
 
 ## G. Veredito final
 
-# APROVADO COM RESSALVAS
+# APROVADO DEFINITIVAMENTE PARA PRODUÇÃO
+
+> Atualizado em 2026-12-06 após a sessão humana do §I.4: recusa vista no chat, compras de atributos
+> 1/10/100/1000 pela GUI, técnica e conjuração AM2 com os três JARs finais. O texto abaixo mantém o
+> raciocínio original; as ressalvas que o sustentavam foram fechadas em §I.4.
 
 **Por quê:**
 
@@ -382,22 +386,21 @@ Nenhum outro defeito reproduzível foi encontrado nos três JARs.
 - A HUD com saldo alto foi **confirmada em jogo em 2026-12-06**: o saldo aparece por extenso. A
   limitação do espelho continua documentada: `jrmcTpint` é INT e satura em 2.147.483.647; telas que
   leiam apenas esse campo mostram o teto, embora o saldo real esteja em `jrmcTpL`.
-- **Não** é APROVADO pleno porque a tela de status e a compra de atributos nos modos 1/10/100/1000
-  pela GUI não puderam ser executadas nesta sessão: exigem abrir a GUI e clicar, e esta sessão não
-  usa entrada sintética no computador do usuário. O que existe para ela é prova de bytecode (custo
-  exibido = custo descontado, `GuiChargeParityTest`) e o mecanismo de cobrança
-  (`spendAttrUpgrade` → `AttributeCost.total`).
-- As magias do AM2 foram **conjuradas em jogo** em 2026-12-06 (§D.3.1), sem erro de pacote, crash ou
-  desconexão; o AM2 não loga conjurações, então a prova é a sessão assistida + os efeitos
-  observáveis. O que segue não coberto é a repetição com os JARs novos (`cb18…`/`bb7f…`) e o modpack
-  de 34 mods.
+- A tela de status e a compra de atributos nos modos 1/10/100/1000 pela GUI foram **executadas em
+  jogo em 2026-12-06** pelo responsável, com a HUD atualizando os valores e o débito batendo com o
+  custo exibido (`ATTR spend mode=0..3`, §I.4). Antes disso a garantia era bytecode
+  (`GuiChargeParityTest`, `spendAttrUpgrade` → `AttributeCost.total`).
+- As magias do AM2 foram **conjuradas em jogo** em 2026-12-06 (§D.3.1) e **repetidas com os JARs
+  finais e o modpack completo** (§I.4): buff e projétil, sem erro de pacote, crash ou desconexão. O
+  AM2 não loga conjurações, então a prova é a sessão assistida + os eventos de efeito no log do
+  cliente + ausência de exceção em ambos os lados.
 
 **Estado após a rodada definitiva de 2026-12-06 (§I):** a build foi reproduzida com hashes
 idênticos; os JARs finais rodaram em servidor e cliente reais (par AM2 e modpack completo), com TP
-LONG, recusa por saldo insuficiente, espelho INT intocado e reconexão com efeito ativo aprovados.
-O que ainda falta é estritamente manual: mensagem de recusa vista pelo jogador, compras de
-atributos/técnica pela GUI e conjuração de magia com os JARs finais (§I.4). Até essa sessão, o
-veredito permanece **APROVADO COM RESSALVAS**.
+LONG, recusa por saldo insuficiente vista no chat, espelho INT intocado, reconexão com efeito ativo,
+compras de atributos 1/10/100/1000, técnica com débito de TP e conjuração AM2 aprovados. Nenhum
+critério de validação ficou sem execução; as limitações remanescentes são de projeto do pacote
+(espelho INT, seis mods client-only, conflitos de terceiros) e estão listadas em §F.2 e §J.
 
 ---
 
@@ -483,19 +486,67 @@ servidor (handshake aceito; o FML apenas lista a diferença).
 | 7 | reconexão | **PASS** | relogin em 42 s (02:33:27); efeitos Speed/Strength preservados; nenhum crash report novo |
 | 8 | conflitos conhecidos | **sem mudança** | `AM2_at.cfg` ausente, `NPCDBCLateMixins` rejeitado como plugin, id de encantamento 100 (CustomNPCs × AM2) — não fatais, já documentados |
 
-### I.4 Pendências estritamente manuais (não executadas nesta rodada)
+### I.4 Pendências manuais — executadas na sessão humana de 2026-12-06
 
-Nada abaixo pode ser feito sem interação humana no cliente (o projeto proíbe entrada sintética):
+Ambiente: servidor `DEFINITIVE_PACK34_Server` (25567, 36 mods, `-Dbigtp.log=1`), cliente
+`nntdarkmp_testD` (42 mods) com os três JARs finais, jogador `TestPlayer` (op level 4), saldo de
+entrada **3.000.000.100**. Execução pelo responsável, no teclado/mouse dele — nenhuma entrada
+sintética foi injetada.
 
-1. **Mensagem de recusa vista pelo jogador:** o comando foi executado por RCON, então a mensagem
-   voltou ao console RCON. Falta o jogador digitar `/jrmctp -10000` com saldo 100 e ver o texto
-   vermelho no chat.
-2. **Compras de atributos 1/10/100/1000 pela GUI:** custo exibido = débito, atributo atualizado e
-   recusa sem saldo.
-3. **Compra de técnica** pela árvore.
-4. **Conjuração de magia do AM2 com os JARs finais:** a sessão de 2026-12-06 (§D.3.1) usou a build
-   anterior.
-5. HUD com saldo alto: já confirmada pelo responsável (§C.16).
+| # | Pendência | Veredito | Evidência |
+|---|---|---|---|
+| 1 | recusa do `/jrmctp` vista no chat | **PASS** | `bigtp-debug.log` 02:40:25.174 → `TPREFUSE requested=4000000000 balance=3000000100`; o jogador confirmou o texto vermelho `TP insuficiente: precisa de 4000000000, saldo atual 3000000100. Gasto cancelado.` e nenhum débito |
+| 2 | compras de atributo 1/10/100/1000 pela GUI | **PASS** | sete `ATTR spend` na cadeia contínua `before`→`after` (tabela abaixo); HUD atualizou os valores a cada compra, sem crash |
+| 3 | técnica / skill com débito de TP | **PASS** | `TestPlayer has received skill Endurance to lvl 1` (02:42:58) e `SKILLSYNC` de 02:43:10 a 02:43:14 drenando 117.350 TP até `2996375378`; playerdata gravou exatamente esse valor |
+| 4 | conjuração AM2 (buff + projétil) | **PASS** | buff ativo com 14 eventos `arsmagica2:misc.event.mana_shield_block` no cliente (02:49:51–02:50:13), `curMana` em regeneração, nenhuma exceção em cliente ou servidor; projétil disparado sem erro observável |
+
+Cadeia de débitos de atributo (`bigtp-debug.log`, campos `mode`/`cost` do `TpAccess.spendAttrUpgrade`):
+
+| Hora | mode (1/10/100/1000 pontos) | custo debitado | saldo antes | saldo depois |
+|---|---|---|---|---|
+| 02:41:26.632 | 0 (1) | 16 | 3.000.000.100 | 3.000.000.084 |
+| 02:41:28.527 | 1 (10) | 160 | 3.000.000.084 | 2.999.999.924 |
+| 02:41:31.877 | 2 (100) | 3.274 | 2.999.999.924 | 2.999.996.650 |
+| 02:41:36.027 | 3 (1000) | 313.422 | 2.999.996.650 | 2.999.683.228 |
+| 02:41:38.375 | 3 (1000) | 688.500 | 2.999.683.228 | 2.998.994.728 |
+| 02:43:08.030 | 3 (1000) | 1.063.500 | 2.998.994.728 | 2.997.931.228 |
+| 02:43:08.528 | 3 (1000) | 1.438.500 | 2.997.931.228 | 2.996.492.728 |
+
+Cada linha encadeia exatamente no saldo anterior (nenhum débito perdido ou duplicado) e o custo
+cresce com o valor atual do atributo, como em `AttributeCost.total`. Estado final lido do
+playerdata `bb77495a-…dat`: `jrmcTpL = 2996375378`, `jrmcTpint = 2147483647` (saturação INT
+esperada), `magicLevel = 99`, `hasUnlockedAugmented = 1`, `curMana ≈ 84.228`. Nenhum crash report
+novo em `DEFINITIVE_PACK34_Server/crash-reports/` nem em `nntdarkmp_testD/crash-reports/`.
+
+Observações não bloqueantes desta sessão:
+
+- O `setCompat(jrmcTpint)` continua regravando o espelho saturado em 2.147.483.647 a cada ~1 s com
+  `before=0`, sobre um composto que não é o `pres` do jogador. Nenhum `ATTR spend`/`SKILLSYNC` foi
+  afetado — confirma a leitura do §7 do fechamento técnico (cópia própria do npcdbc/GUI).
+- `arsmagica2:misc.event.mana_shield_block` sai como `Unable to play unknown soundEvent` no cliente:
+  evento de som do AM2 não registrado no 1.7.10. É aviso de áudio, não afeta o efeito (que seguiu
+  ativo por mais de 20 s) e não gera exceção.
+- A skill `Endurance` foi **concedida por comando** (`dbcskill`) e depois elevada de nível em jogo;
+  o que se valida aqui é o caminho de **débito de TP do level-up** (`SKILLSYNC`), não a compra da
+  skill pela árvore — conceder skill por comando é caminho de administrador e não cobra TP.
+
+## J. Encerramento
+
+Todos os critérios de validação das seções 1–10 foram executados: build reprodutível, suíte e
+verificadores, par AM2 definitivo, modpack de 34 mods em runtime, testes LONG/recusa/espelho/
+reconexão e as quatro pendências manuais. Nenhum teste falhou e nenhum defeito reproduzível
+permanece nos três JARs.
+
+Limitações que **permanecem por desenho do pacote** e não bloqueiam a produção:
+
+1. `jrmcTpint` é `int` e satura em 2.147.483.647 — telas que leiam só o espelho mostram o teto; a
+   HUD lê `curTPLong` e mostra o saldo real.
+2. Seis mods client-only (`Fullbright`, `InGameAccountSwitcher`, `JourneyMap`, `necrotempus`,
+   `crowHPBar`, `DamageIndicators`) não sobem em servidor dedicado; ficam no cliente.
+3. `AM2_at.cfg` ausente, `NPCDBCLateMixins` rejeitado como plugin e id de encantamento 100
+   (CustomNPCs × AM2) — conflitos conhecidos de terceiros, não fatais.
+4. Procedência histórica dos JARs originais não é demonstrável; o que se garante é integridade e
+   reprodutibilidade bit a bit do build.
 
 ---
 

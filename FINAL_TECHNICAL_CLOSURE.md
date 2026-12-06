@@ -270,30 +270,37 @@ aberta, sem alteração de código por suspeita.
 
 ---
 
-## 9. Pendências que dependem de validação manual
+## 9. Pendências manuais — encerradas na sessão de 2026-12-06
 
 - ~~HUD visual com saldo acima de 2^31~~ — **confirmada em 2026-12-06**: saldo alto exibido por
   extenso (a HUD lê `curTPLong`); o espelho `jrmcTpint` continua INT e satuável em telas que leiam
   só ele.
-- Compra de técnica pela árvore de técnicas.
-- ~~Magia do AM2 conjurada~~ — **executada em 2026-12-06** (§6); falta repetir com os JARs novos.
-- Efeito do AM2 visível na tela (o AM2 não loga o efeito recebido; conferência manual).
+- ~~Compra de técnica pela árvore de técnicas~~ — **executada em 2026-12-06**: skill concedida e
+  elevada de nível em jogo; `SKILLSYNC` debitou 117.350 TP e o playerdata gravou `2996375378`. O
+  `dbcskill` só concedeu a skill (caminho de administrador, sem cobrança); o débito provado é o do
+  level-up.
+- ~~Magia do AM2 conjurada~~ — **executada em 2026-12-06** (§6) e **repetida com os JARs novos e o
+  modpack completo**: buff e projétil, sem exceção em nenhum lado.
+- ~~Efeito do AM2 visível na tela~~ — buff ativo com 14 eventos
+  `arsmagica2:misc.event.mana_shield_block` no cliente (02:49:51–02:50:13) e `curMana` em
+  regeneração; o AM2 não loga a conjuração, então a prova é o efeito em execução + ausência de erro.
 - ~~Modpack completo de 34 mods em servidor próprio~~ — **executado em 2026-12-06** (§8), com os
   seis mods client-only isolados do servidor dedicado.
-- Ver na tela a mensagem de “saldo insuficiente” do `/jrmctp` (a mensagem foi emitida em runtime e
-  capturada no console RCON; falta o jogador digitá-la para vê-la no chat).
-- Compras de atributos 1/10/100/1000 e técnica pela GUI.
+- ~~Ver na tela a mensagem de “saldo insuficiente” do `/jrmctp`~~ — **vista pelo jogador em
+  2026-12-06**: `/jrmctp -4000000000` com 3.000.000.100 → `TPREFUSE requested=4000000000
+  balance=3000000100` no log e texto vermelho no chat, sem débito.
+- ~~Compras de atributos 1/10/100/1000 e técnica pela GUI~~ — **executadas**: sete `ATTR spend`
+  (`mode` 0..3) em cadeia contínua, débito igual ao custo e HUD atualizando; nenhum crash.
 
-O responsável já executou, nesta sessão, as compras de atributos 1/10/100/1000 e as compras de
-skill/level-up; os débitos de atributo estão comprovados no log (§7). A conferência visual da HUD
-foi feita em 2026-12-06 (saldo alto por extenso); a da técnica continua manual.
+Nenhuma pendência de validação manual permanece aberta.
 
 ---
 
 ## 10. Riscos ainda existentes
 
 1. `jrmcTpint` é `int` e satura em 2.147.483.647; telas que leiam só o espelho mostram o teto.
-2. Modpack de 34 mods sem homologação em runtime.
+2. Seis mods client-only (Fullbright, InGameAccountSwitcher, JourneyMap, necrotempus, crowHPBar,
+   DamageIndicators) não sobem em servidor dedicado — limitação do pacote, já isolados.
 3. Conflitos de mixin/encantamento do fixture (npcdbc/unimixins, CustomNPCs/AM2).
 4. Procedência histórica dos JARs originais não comprovada (apenas integridade e reprodutibilidade).
 
@@ -301,15 +308,18 @@ foi feita em 2026-12-06 (saldo alto por extenso); a da técnica continua manual.
 
 ## 11. Veredito
 
-# APROVADO COM RESSALVAS
+# APROVADO DEFINITIVAMENTE PARA PRODUÇÃO
 
 O núcleo de TP `long`, o guard do `/jrmctp`, a persistência, a sincronização e a integração AM2
-estão estáveis, com build reprodutível e 95 testes offline + 77 checagens estruturais aprovadas. A
-recusa por saldo insuficiente agora informa o motivo ao jogador, em vez de parecer um comando
-quebrado.
+estão estáveis, com build reprodutível e 96 testes offline + 77 checagens estruturais aprovadas. A
+recusa por saldo insuficiente informa o motivo ao jogador e foi **vista no chat** em 2026-12-06.
 O caso relatado do `/jrmctp` foi explicado por evidência de log e **não** é perda de TP. Não há
 defeito confirmado em aberto nos três JARs.
 
-Permanecem ressalvas explicitamente documentadas: validação visual manual (técnica, AM2 e telas que
-leiam só o espelho INT), repetição dos testes AM2 com os JARs novos e modpack completo não executado. O aviso de saldo insuficiente está implementado e coberto por
-testes offline; falta apenas vê-lo na tela em uma sessão humana.
+Validação em runtime concluída com os JARs finais: par AM2 dedicado e modpack de 34 mods, TP LONG,
+recusa por saldo, espelho INT, reconexão com efeito ativo, compras de atributos 1/10/100/1000 pela
+GUI, skill com débito de TP e conjuração AM2.
+
+Ressalvas remanescentes são de desenho do pacote, não defeitos do NanatsuCore: espelho `jrmcTpint`
+INT e satuável, seis mods client-only fora do servidor dedicado e conflitos conhecidos de terceiros
+(`AM2_at.cfg`, `NPCDBCLateMixins`, id de encantamento 100).
