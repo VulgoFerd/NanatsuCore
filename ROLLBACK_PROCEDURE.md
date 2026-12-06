@@ -48,7 +48,14 @@ JARs stock substituídos pelos originais, cliente real (patched, 42 mods) conect
   Duas execuções concorrentes sobre o mesmo mundo são serializadas; a segunda espera
   ou falha com timeout.
 - **Hashes SHA-256** do original, do backup e do modificado são registrados e
-  verificados. Um hash divergente bloqueia a operação.
+  verificados como evidência/histórico. Um hash divergente do backup (sem hash
+  confiável) bloqueia a re-preparação; o hash integral do playerdata preparado
+  **não** é mais condição de bloqueio, pois durante a janela stock o jogo pode
+  modificar/salvar normalmente (incluindo TP). A detecção de estado inválido é
+  **estrutural**: arquivo ausente, NBT corrompido, `ForgeData`/`PlayerPersisted`
+  ausente, autoridade LONG `jrmcTpL` inesperada, ou espelho INT `jrmcTpint`
+  ausente/tipo inválido/negativo. Alterações legítimas do espelho e de outros
+  campos não marcam `SUSPECT` nem bloqueiam a restauração.
 - **Nenhuma operação é considerada concluída** apenas porque começou. O estado final é
   determinado pelo journal + verificação do NBT, nunca por timestamp ou existência de
   arquivo.

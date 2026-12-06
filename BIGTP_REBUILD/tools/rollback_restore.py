@@ -27,6 +27,35 @@ INT_MAX = nbt.INT_MAX
 LONG_MAX = nbt.LONG_MAX
 
 
+def _mark_restore_suspect(world_arg, name, reason, txid_prepare, prep_entry, ledger_path, ledger):
+    """Marca a transacao de restore como SUSPECT sem alterar o playerdata."""
+    try:
+        txid = str(uuid.uuid4())
+        jentry = {
+            "txid": txid,
+            "op": "restore",
+            "file": name,
+            "state": "SUSPECT",
+            "txid_prepare": txid_prepare,
+            "reason": reason,
+            "created_at": datetime.datetime.now().isoformat(timespec="seconds"),
+        }
+        jn.write_journal(world_arg, jentry)
+    except Exception:
+        pass
+    try:
+        if ledger is not None and isinstance(ledger, dict) and name in (ledger.get("files") or {}):
+            if prep_entry is not None:
+                prep_entry = dict(prep_entry)
+                prep_entry["state"] = "SUSPECT"
+                ledger["files"][name] = prep_entry
+            else:
+                ledger["files"][name]["state"] = "SUSPECT"
+            jn.save_ledger(ledger_path, ledger)
+    except Exception:
+        pass
+
+
 def _find_prepare_entry(ledger, name):
     entry = ledger["files"].get(name)
     if not entry:
@@ -69,7 +98,12 @@ def restore_world(world_arg, dry_run=False):
             root_name, root_node = nbt.load(path)
             persisted = nbt.player_persisted(root_node)
             authority, mirror = nbt.read_tp(persisted) if persisted is not None else (None, None)
-            base = authority if authority is not None else (mirror or 0)
+            mirror_node = persisted.get("jrmcTpint") if isinstance(persisted, dict) else None
+            mirror_type_ok = (mirror_node is not None and mirror_node[0] == nbt.TAG_INT)
+            if authority is None and (not mirror_type_ok or mirror is None or mirror < 0):
+                print("suspect %-38s espelho INT (jrmcTpint) ausente/invalido/negativo [dry-run]" % name)
+                continue
+            base = authority if authority is not None else mirror
             new_balance = base + excess
             if new_balance > LONG_MAX:
                 new_balance = LONG_MAX
@@ -123,9 +157,21 @@ def restore_world(world_arg, dry_run=False):
                 persisted = nbt.player_persisted(root_node)
                 authority, mirror = nbt.read_tp(persisted)
 
+            # Validacao estrutural do espelho INT (jrmcTpint) na janela stock.
+            # Ausencia, tipo NBT incorreto ou valor negativo nao podem ser
+            # convertidos em saldo zero: marcar SUSPECT e recusar sem tocar no NBT.
+            mirror_node = persisted.get("jrmcTpint") if isinstance(persisted, dict) else None
+            mirror_type_ok = (mirror_node is not None and mirror_node[0] == nbt.TAG_INT)
+            if authority is None and (not mirror_type_ok or mirror is None or mirror < 0):
+                reason = ("espelho INT (jrmcTpint) ausente, tipo NBT invalido ou negativo "
+                          "em %s (node=%r, mirror=%r)" % (name, mirror_node, mirror))
+                _mark_restore_suspect(world_arg, name, reason, txid_prepare, prep_entry,
+                                     ledger_path, ledger)
+                raise jn.SuspectState(reason)
+
             # Guarda: recusar autoridade LONG ja existente, salvo mesma transacao concluida
             balance_after_expected = None
-            base = authority if authority is not None else (mirror or 0)
+            base = authority if authority is not None else mirror
             balance_after_expected = base + excess
             if balance_after_expected > LONG_MAX:
                 balance_after_expected = LONG_MAX

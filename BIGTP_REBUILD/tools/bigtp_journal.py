@@ -43,7 +43,8 @@ class InconsistentState(RollbackError):
     pass
 
 
-class SuspectState(RollbackError):
+class SuspectState(InconsistentState):
+    """Estado SUSPECT estrutural: subclasse de InconsistentState para compatibilidade."""
     pass
 
 
