@@ -583,3 +583,13 @@ Limitações que **permanecem por desenho do pacote** e não bloqueiam a produç
 - Backup pré-teste: `AUDITORIA_DBC/AM2_RUNTIME_Server/world_backup_20261205_homolog/`.
 - Playerdata analisado: `world/playerdata/bb77495a-a740-3169-a238-69654c8bd2c1.dat`
   (`ForgeData/PlayerPersisted/jrmcTpL`).
+
+---
+
+## Registro de revisão
+
+- **`2f20a47`** — remove os “NÃO EXECUTADO” que caducaram e passa a citar §I.4/§I.5 em §C.14, §C.15,
+  §C.19, §F.3, §F.4 (itens 2 e 4), §H.1 e §J; alinha a contagem da suíte (95 PASS, conforme
+  `PASSED: 95`), as 19 pastas `mods/` verificadas e a divisão 122.400 + 32.000 dos 154.400 TP.
+- **`01a1e9b`** — registra a compra de skill pela aba Skills (§I.5).
+- **`991a121`** — veredito definitivo com as quatro pendências manuais fechadas (§I.4).
