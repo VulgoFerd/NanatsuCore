@@ -1,0 +1,173 @@
+"""Leitura e escrita de NBT preservando o tipo de cada tag.
+
+Usado pelas ferramentas de rollback (rollback_prepare/rollback_restore). O ponto
+critico e nao perder o tipo: `jrmcTpint` e TAG_Int e `jrmcTpL` e TAG_Long, e trocar
+um pelo outro corromperia o playerdata para o JRMCore.
+
+Representacao:
+    node = (type_id, payload)
+    LIST     -> (TAG_LIST, (elem_type, [payload, ...]))
+    COMPOUND -> (TAG_COMPOUND, {name: node})
+    BYTE_ARRAY -> (TAG_BYTE_ARRAY, bytes)
+    INT_ARRAY  -> (TAG_INT_ARRAY, [int, ...])
+"""
+
+import gzip
+import struct
+
+TAG_END = 0
+TAG_BYTE = 1
+TAG_SHORT = 2
+TAG_INT = 3
+TAG_LONG = 4
+TAG_FLOAT = 5
+TAG_DOUBLE = 6
+TAG_BYTE_ARRAY = 7
+TAG_STRING = 8
+TAG_LIST = 9
+TAG_COMPOUND = 10
+TAG_INT_ARRAY = 11
+
+INT_MAX = 2147483647
+LONG_MAX = 9223372036854775807
+
+
+class NbtError(Exception):
+    pass
+
+
+def _read_exact(f, n):
+    data = f.read(n)
+    if len(data) != n:
+        raise NbtError("fim inesperado do arquivo NBT")
+    return data
+
+
+def _read_payload(f, tag_type):
+    if tag_type == TAG_BYTE:
+        return struct.unpack(">b", _read_exact(f, 1))[0]
+    if tag_type == TAG_SHORT:
+        return struct.unpack(">h", _read_exact(f, 2))[0]
+    if tag_type == TAG_INT:
+        return struct.unpack(">i", _read_exact(f, 4))[0]
+    if tag_type == TAG_LONG:
+        return struct.unpack(">q", _read_exact(f, 8))[0]
+    if tag_type == TAG_FLOAT:
+        return struct.unpack(">f", _read_exact(f, 4))[0]
+    if tag_type == TAG_DOUBLE:
+        return struct.unpack(">d", _read_exact(f, 8))[0]
+    if tag_type == TAG_BYTE_ARRAY:
+        return _read_exact(f, struct.unpack(">i", _read_exact(f, 4))[0])
+    if tag_type == TAG_STRING:
+        raw = _read_exact(f, struct.unpack(">H", _read_exact(f, 2))[0])
+        return raw.decode("utf-8", "replace")
+    if tag_type == TAG_LIST:
+        elem_type = struct.unpack(">b", _read_exact(f, 1))[0]
+        length = struct.unpack(">i", _read_exact(f, 4))[0]
+        return elem_type, [_read_payload(f, elem_type) for _ in range(length)]
+    if tag_type == TAG_COMPOUND:
+        result = {}
+        while True:
+            child_type = struct.unpack(">b", _read_exact(f, 1))[0]
+            if child_type == TAG_END:
+                return result
+            name_len = struct.unpack(">H", _read_exact(f, 2))[0]
+            name = _read_exact(f, name_len).decode("utf-8", "replace")
+            result[name] = (child_type, _read_payload(f, child_type))
+    if tag_type == TAG_INT_ARRAY:
+        length = struct.unpack(">i", _read_exact(f, 4))[0]
+        return [struct.unpack(">i", _read_exact(f, 4))[0] for _ in range(length)]
+    raise NbtError("tag desconhecida: %r" % (tag_type,))
+
+
+def _write_payload(f, tag_type, payload):
+    if tag_type == TAG_BYTE:
+        f.write(struct.pack(">b", payload))
+    elif tag_type == TAG_SHORT:
+        f.write(struct.pack(">h", payload))
+    elif tag_type == TAG_INT:
+        f.write(struct.pack(">i", payload))
+    elif tag_type == TAG_LONG:
+        f.write(struct.pack(">q", payload))
+    elif tag_type == TAG_FLOAT:
+        f.write(struct.pack(">f", payload))
+    elif tag_type == TAG_DOUBLE:
+        f.write(struct.pack(">d", payload))
+    elif tag_type == TAG_BYTE_ARRAY:
+        f.write(struct.pack(">i", len(payload)))
+        f.write(payload)
+    elif tag_type == TAG_STRING:
+        raw = payload.encode("utf-8")
+        f.write(struct.pack(">H", len(raw)))
+        f.write(raw)
+    elif tag_type == TAG_LIST:
+        elem_type, items = payload
+        f.write(struct.pack(">b", elem_type))
+        f.write(struct.pack(">i", len(items)))
+        for item in items:
+            _write_payload(f, elem_type, item)
+    elif tag_type == TAG_COMPOUND:
+        for name, (child_type, child_payload) in payload.items():
+            f.write(struct.pack(">b", child_type))
+            raw = name.encode("utf-8")
+            f.write(struct.pack(">H", len(raw)))
+            f.write(raw)
+            _write_payload(f, child_type, child_payload)
+        f.write(struct.pack(">b", TAG_END))
+    elif tag_type == TAG_INT_ARRAY:
+        f.write(struct.pack(">i", len(payload)))
+        for value in payload:
+            f.write(struct.pack(">i", value))
+    else:
+        raise NbtError("tag desconhecida: %r" % (tag_type,))
+
+
+def load(path):
+    """Retorna (root_name, node) de um playerdata .dat gzip."""
+    with gzip.open(path, "rb") as f:
+        root_type = struct.unpack(">b", _read_exact(f, 1))[0]
+        if root_type != TAG_COMPOUND:
+            raise NbtError("raiz nao e TAG_Compound: %r" % (root_type,))
+        name_len = struct.unpack(">H", _read_exact(f, 2))[0]
+        root_name = _read_exact(f, name_len).decode("utf-8", "replace")
+        return root_name, (root_type, _read_payload(f, root_type))
+
+
+def save(path, root_name, root_node):
+    """Grava um playerdata .dat gzip, sobrescrevendo o arquivo."""
+    root_type, root_payload = root_node
+    with gzip.open(path, "wb") as f:
+        f.write(struct.pack(">b", root_type))
+        raw = root_name.encode("utf-8")
+        f.write(struct.pack(">H", len(raw)))
+        f.write(raw)
+        _write_payload(f, root_type, root_payload)
+
+
+def player_persisted(root_node):
+    """Retorna o dicionario ForgeData.PlayerPersisted, ou None."""
+    _, root = root_node
+    forge = root.get("ForgeData")
+    if not forge or forge[0] != TAG_COMPOUND:
+        return None
+    persisted = forge[1].get("PlayerPersisted")
+    if not persisted or persisted[0] != TAG_COMPOUND:
+        return None
+    return persisted[1]
+
+
+def read_tp(persisted):
+    """Le (authority, mirror) dos campos de TP, tolerando ausencia e tipo errado.
+
+    Retorna (authority_longo_ou_None, mirror_int_ou_None). Valores com tipo
+    diferente do esperado sao tratados como ausentes, igual ao TpStore.
+    """
+    authority = None
+    mirror = None
+    node = persisted.get("jrmcTpL")
+    if node and node[0] == TAG_LONG:
+        authority = node[1]
+    node = persisted.get("jrmcTpint")
+    if node and node[0] == TAG_INT:
+        mirror = node[1]
+    return authority, mirror
