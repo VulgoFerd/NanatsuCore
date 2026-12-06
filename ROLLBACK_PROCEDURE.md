@@ -130,11 +130,13 @@ Campos-chave: `state`, `op`, `file`, `txid`, `created_at`, `updated_at`, `reason
 
 | Situação | Ação |
 |---|---|
-| `SUSPECT` | Inspecionar NBT e backup manualmente; comparar hashes; resolver antes de reexecutar. Nunca sobrescrever silenciosamente. |
+| `SUSPECT` (estrutural) | NBT corrompido, `ForgeData`/`PlayerPersisted` ausente, arquivo ausente ou autoridade LONG `jrmcTpL` inesperada durante a janela stock. Inspecionar NBT e backup manualmente; comparar hashes; resolver antes de reexecutar. Nunca sobrescrever silenciosamente. |
+| `SUSPECT` (legítimo) | **Não ocorre mais.** Alterações legítimas do espelho `jrmcTpint` (ganho/gasto de TP) e de outros campos não marcam `SUSPECT` nem bloqueiam a restauração; o hash integral do prepare deixou de ser condição de bloqueio e permanece apenas como evidência/histórico. A restauração soma o excesso registrado sobre o espelho INT atual. |
 | `ABORTED` | A operação foi desfeita; reexecutar o comando original (idempotente). |
 | Backup com hash divergente | Restaurar o backup a partir de cópia confiável; verificar antes de reexecutar. |
 | Ledger corrompido (JSON inválido) | Restaurar `ledger.json` a partir de backup; reexecutar migração se necessário. |
-| Playerdata alterado externamente | Marcar como `SUSPECT`; não reexecutar até investigar. |
+| Playerdata alterado externamente (estrutural) | Autoridade LONG presente, NBT ilegível ou `persisted` ausente → `SUSPECT`; investigar antes de reexecutar. |
+| Playerdata alterado externamente (legítimo) | Mirror `jrmcTpint` e outros campos alterados pelo jogo durante a janela stock → **não** bloqueia; a restauração usa o espelho INT atual como base. |
 
 ## 4. Procedimento operacional (obrigatório, nesta ordem)
 
