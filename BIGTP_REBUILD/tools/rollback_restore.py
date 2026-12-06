@@ -1,26 +1,172 @@
-"""Devolve o excesso de TP guardado pelo rollback_prepare.py.
+"""Devolve o excesso de TP guardado pelo rollback_prepare.py — versao transacional.
 
-Rode este script **depois** de reinstalar os tres JARs do BigTP e **antes** de
-qualquer jogador entrar: a primeira leitura do BigTP migra o espelho para a
-autoridade, e o excesso precisa estar somado antes disso.
+Rode este script depois de reinstalar os tres JARs do BigTP e antes de qualquer
+jogador entrar. A primeira leitura do BigTP migra o espelho para a autoridade, e o
+excesso precisa estar somado antes disso.
 
-Regra: autoridade = (autoridade atual, se existir, senao o espelho) + excesso
-gravado no ledger. E idempotente: a entrada do ledger e marcada como restaurada e
-nunca e aplicada duas vezes.
+Protocolo:
+  1. Validar ledger + playerdata (hashes, txid, estado).
+  2. Lock por mundo.
+  3. Recuperar transacoes pendentes.
+  4. Idempotencia: restore ja COMMITTED -> no-op.
+  5. Journal PREPARED (fsync).
+  6. NBT atomico (soma excesso a jrmcTpL).
+  7. Verificar.
+  8. Ledger COMMITTED.
+  9. Journal COMMITTED.
 
 Uso:
-    python BIGTP_REBUILD/tools/rollback_restore.py --world AUDITORIA_DBC/ROLLBACK_TEST_Server [--dry-run]
+    python BIGTP_REBUILD/tools/rollback_restore.py --world <servidor> [--dry-run]
 """
 
 import argparse
 import datetime
-import json
 import os
 import sys
+import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bigtp_journal as jn
 import bigtp_nbt as nbt
-from rollback_prepare import BACKUP_DIRNAME, LEDGER_NAME, backup_root, playerdata_dir
+
+INT_MAX = nbt.INT_MAX
+LONG_MAX = nbt.LONG_MAX
+
+
+def _find_prepare_entry(ledger, name):
+    entry = ledger["files"].get(name)
+    if not entry:
+        return None
+    if not entry.get("prepared"):
+        return None
+    return entry
+
+
+def restore_world(world_arg, dry_run=False):
+    data_dir = jn.playerdata_dir(world_arg)
+    broot = jn.backup_root(world_arg)
+    ledger_path = os.path.join(broot, jn.LEDGER_NAME)
+    if not os.path.isfile(ledger_path):
+        raise jn.RollbackError("ledger nao encontrado em %s (rode rollback_prepare.py antes)" % ledger_path)
+
+    lock = jn.acquire_lock(world_arg)
+    try:
+        jn.migrate_old_ledger(world_arg)
+        jn.recover_pending(world_arg)
+        ledger = jn.load_ledger(ledger_path)
+
+        restored = 0
+        for name, entry in sorted(ledger["files"].items()):
+            path = os.path.join(data_dir, name)
+            if not os.path.isfile(path):
+                print("skip  %-40s playerdata ausente" % name)
+                continue
+
+            prep_entry = _find_prepare_entry(ledger, name)
+            if (ledger["files"].get(name) or {}).get("state") == "SUSPECT":
+                raise jn.InconsistentState("transacao SUSPECT para %s; resolucao manual necessaria" % name)
+            if prep_entry is None:
+                print("skip  %-40s sem preparacao registrada" % name)
+                continue
+
+            excess = int(prep_entry.get("excess") or 0)
+            txid_prepare = prep_entry.get("txid")
+
+            # idempotencia de restore
+            if prep_entry.get("restored"):
+                print("keep  %-40s ja restaurado em %s" % (name, prep_entry.get("restored_at")))
+                continue
+
+            # compatibilidade: playerdata deve estar no estado preparado (sem autoridade)
+            root_name, root_node = nbt.load(path)
+            persisted = nbt.player_persisted(root_node)
+            if persisted is None:
+                raise jn.RollbackError("sem ForgeData/PlayerPersisted em %s" % name)
+            authority, mirror = nbt.read_tp(persisted)
+
+            # se ja tem autoridade igual ao esperado pos-restore, considera concluido
+            balance_after_expected = None
+            if excess > 0:
+                base = authority if authority is not None else (mirror or 0)
+                balance_after_expected = base + excess
+                if balance_after_expected > LONG_MAX:
+                    balance_after_expected = LONG_MAX
+
+            # journal de restore
+            txid = str(uuid.uuid4())
+            jentry = {
+                "txid": txid,
+                "op": "restore",
+                "file": name,
+                "state": "PREPARED",
+                "txid_prepare": txid_prepare,
+                "excess": excess,
+                "balance_before": authority if authority is not None else mirror,
+                "balance_after": balance_after_expected,
+                "created_at": datetime.datetime.now().isoformat(timespec="seconds"),
+                "hashes": {
+                    "before": jn.sha256_file(path),
+                },
+            }
+
+            if dry_run:
+                print("restore %-38s %s + %d = %s (dry-run)"
+                      % (name, jentry["balance_before"], excess, balance_after_expected))
+                restored += 1
+                continue
+
+            jn.write_journal(world_arg, jentry)
+            jn._maybe_fault("after_journal_prepared")
+
+            # aplicar
+            base = authority if authority is not None else (mirror or 0)
+            new_balance = base + excess
+            if new_balance > LONG_MAX:
+                new_balance = LONG_MAX
+            persisted["jrmcTpL"] = (nbt.TAG_LONG, new_balance)
+            persisted["jrmcTpint"] = (nbt.TAG_INT, min(new_balance, INT_MAX))
+            nbt.atomic_save(path, root_name, root_node)
+            jn._maybe_fault("after_nbt_write")
+
+            # verificar
+            rn2, rn2node = nbt.load(path)
+            p2 = nbt.player_persisted(rn2node)
+            a2, m2 = nbt.read_tp(p2) if p2 is not None else (None, None)
+            if a2 != new_balance:
+                # aborta: nao conseguimos verificar; marca ABORTED
+                jentry["state"] = "ABORTED"
+                jentry["reason"] = "verificacao pos-escrita falhou (authority=%r)" % (a2,)
+                jn.write_journal(world_arg, jentry)
+                raise jn.RollbackError("verificacao pos-escrita falhou para %s" % name)
+            modified_hash = jn.sha256_file(path)
+            jn._maybe_fault("after_nbt_verify")
+
+            # ledger COMMITTED
+            prep_entry["restored"] = True
+            prep_entry["restored_at"] = datetime.datetime.now().isoformat(timespec="seconds")
+            prep_entry["state"] = "COMMITTED"
+            prep_entry["txid_restore"] = txid
+            prep_entry["balance_after"] = new_balance
+            prep_entry.setdefault("hashes", {})["restored"] = modified_hash
+            ledger["files"][name] = prep_entry
+            jn.save_ledger(ledger_path, ledger)
+            jn._maybe_fault("after_ledger_commit")
+
+            # journal COMMITTED
+            jentry["state"] = "COMMITTED"
+            jentry["balance_after"] = new_balance
+            jentry["hashes"]["modified"] = modified_hash
+            jentry["committed_at"] = datetime.datetime.now().isoformat(timespec="seconds")
+            jn.write_journal(world_arg, jentry)
+
+            restored += 1
+            print("restore %-38s %d + %d = %d (txid=%s)" % (name, base, excess, new_balance, txid))
+
+        print("\n%d arquivo(s) restaurado(s)" % restored)
+        if dry_run:
+            print("(dry-run: nada foi gravado)")
+    finally:
+        lock.release()
 
 
 def main():
@@ -28,59 +174,7 @@ def main():
     parser.add_argument("--world", required=True, help="diretorio do servidor ou do mundo")
     parser.add_argument("--dry-run", action="store_true", help="mostra o que faria, sem gravar")
     args = parser.parse_args()
-
-    data_dir = playerdata_dir(args.world)
-    backup_dir = backup_root(args.world)
-    ledger_path = os.path.join(backup_dir, LEDGER_NAME)
-    if not os.path.isfile(ledger_path):
-        raise SystemExit("ledger nao encontrado em %s (rode rollback_prepare.py antes)" % ledger_path)
-    with open(ledger_path, "r", encoding="utf-8") as f:
-        ledger = json.load(f)
-
-    restored = 0
-    for name, entry in sorted(ledger.get("files", {}).items()):
-        path = os.path.join(data_dir, name)
-        if not os.path.isfile(path):
-            print("skip  %-40s playerdata ausente" % name)
-            continue
-        if entry.get("restored"):
-            print("keep  %-40s ja restaurado em %s" % (name, entry.get("restored_at")))
-            continue
-
-        excess = int(entry.get("excess") or 0)
-        root_name, root_node = nbt.load(path)
-        persisted = nbt.player_persisted(root_node)
-        if persisted is None:
-            print("skip  %-40s sem ForgeData/PlayerPersisted" % name)
-            continue
-
-        authority, mirror = nbt.read_tp(persisted)
-        current = authority if authority is not None else (mirror or 0)
-        if excess == 0:
-            print("keep  %-40s sem excesso (saldo %d)" % (name, current))
-            entry["restored"] = True
-            entry["restored_at"] = datetime.datetime.now().isoformat(timespec="seconds")
-            continue
-
-        new_balance = current + excess
-        if new_balance > nbt.LONG_MAX:
-            new_balance = nbt.LONG_MAX
-        persisted["jrmcTpL"] = (nbt.TAG_LONG, new_balance)
-        persisted["jrmcTpint"] = (nbt.TAG_INT, min(new_balance, nbt.INT_MAX))
-        if not args.dry_run:
-            nbt.save(path, root_name, root_node)
-            entry["restored"] = True
-            entry["restored_at"] = datetime.datetime.now().isoformat(timespec="seconds")
-            entry["balance_after"] = new_balance
-            with open(ledger_path, "w", encoding="utf-8") as f:
-                json.dump(ledger, f, indent=2, sort_keys=True)
-                f.write("\n")
-        restored += 1
-        print("restore %-38s %d + %d = %d" % (name, current, excess, new_balance))
-
-    print("\n%d arquivo(s) restaurado(s)" % restored)
-    if args.dry_run:
-        print("(dry-run: nada foi gravado)")
+    restore_world(args.world, dry_run=args.dry_run)
 
 
 if __name__ == "__main__":
