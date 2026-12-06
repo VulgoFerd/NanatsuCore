@@ -113,7 +113,7 @@ Cobertura total: 30 testes, arquivos reais em diretório temporário, injeção 
 - Idempotência comprovada: segunda execução de prepare/restore não altera o saldo.
 - Dry-run comprovadamente não altera nenhum arquivo (hashes + tamanhos).
 
-## 8. Limitações conhecidas (não bloqueantes)
+## 8. Riscos residuais
 
 - **Perda inevitável do excesso acima de 2^31 durante a janela stock:** o espelho `TAG_Int`
   não comporta valores acima de 2.147.483.647. O excesso é devolvido apenas quando o BigTP
@@ -145,7 +145,7 @@ JARs originais (stock) também inalterados:
 
 ## 10. Veredito final
 
-**APROVADO**
+**APROVADO COM RESSALVAS**
 
 Todos os critérios transacionais foram atendidos e demonstrados por 41 testes automatizados
 com arquivos reais e injeção de falha em 5 etapas do prepare + 4 do restore. Não existem
