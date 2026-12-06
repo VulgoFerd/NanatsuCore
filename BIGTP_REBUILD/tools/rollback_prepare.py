@@ -2,10 +2,10 @@
 
 Protocolo (ver bigtp_journal.py):
   1. Validar playerdata e valores.
-  2. Adquirir lock por mundo.
+  2. Adquirir lock.
   3. Recuperar transacoes pendentes.
   4. Idempotencia: transacao ja COMMITTED/PREPARED compativel -> no-op.
-  5. Backup verificavel (hash).
+  5. Backup verificavel (hash) + criacao atomica.
   6. Journal PREPARED (fsync) antes de tocar no NBT.
   7. NBT atomico (temp + fsync + replace).
   8. Verificar NBT resultante.
@@ -21,6 +21,7 @@ import datetime
 import os
 import shutil
 import sys
+import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bigtp_journal as jn
@@ -43,17 +44,103 @@ def _validate_playerdata(path):
     return root_name, root_node, persisted, authority, mirror, balance, excess, new_mirror
 
 
+def _atomic_backup(src, dst):
+    """Copia src -> dst de forma atomica e recuperavel."""
+    directory = os.path.dirname(os.path.abspath(dst)) or "."
+    os.makedirs(directory, exist_ok=True)
+    tmp = dst + (".tmp.%d" % os.getpid())
+    shutil.copy2(src, tmp)
+    try:
+        with open(tmp, "rb") as f:
+            os.fsync(f.fileno())
+    except OSError:
+        pass
+    os.replace(tmp, dst)
+    try:
+        dirfd = os.open(directory, os.O_RDONLY)
+        try:
+            os.fsync(dirfd)
+        finally:
+            os.close(dirfd)
+    except (OSError, AttributeError):
+        pass
+
+
+def _ensure_backup(path, backup_path, recorded_original_hash):
+    """Garante backup verificavel. Retorna hash do backup.
+
+    - Se backup nao existe: cria atomicamente.
+    - Se backup existe: exige correspondencia com o hash registrado (se houver)
+      ou, para backups antigos sem hash, exige que backup == playerdata atual.
+    """
+    if not os.path.isfile(backup_path):
+        _atomic_backup(path, backup_path)
+        return jn.sha256_file(backup_path)
+
+    backup_hash = jn.sha256_file(backup_path)
+    current_hash = jn.sha256_file(path)
+
+    if recorded_original_hash:
+        if backup_hash != recorded_original_hash:
+            raise jn.InconsistentState(
+                "backup existente com hash divergente do registrado (%s != %s)"
+                % (backup_hash, recorded_original_hash))
+        return backup_hash
+
+    # backup antigo sem hash confiavel: so aceita se backup == playerdata atual
+    if backup_hash != current_hash:
+        raise jn.InconsistentState(
+            "backup antigo sem hash confiavel e divergente do playerdata "
+            "(backup=%s, atual=%s); resolucao explicita necessaria"
+            % (backup_hash, current_hash))
+    return backup_hash
+
+
 def prepare_world(world_arg, dry_run=False):
     data_dir = jn.playerdata_dir(world_arg)
     broot = jn.backup_root(world_arg)
     ledger_path = os.path.join(broot, jn.LEDGER_NAME)
     os.makedirs(broot, exist_ok=True)
 
+    # dry-run: somente leitura
+    if dry_run:
+        pendings = [j for j in jn.list_journals(world_arg)
+                    if j.get("state") not in ("COMMITTED", None)]
+        # list_journals may be empty if no dir
+        allj = jn.list_journals(world_arg)
+        pendings = [j for j in allj if j.get("state") != "COMMITTED"]
+        if pendings:
+            print("dry-run: transacao pendente detectada (txid=%s, estado=%s); "
+                  "execute sem --dry-run para recuperar"
+                  % (pendings[0].get("txid"), pendings[0].get("state")))
+            return
+        ledger = jn.load_ledger(ledger_path)
+        changed = 0
+        for name in sorted(os.listdir(data_dir)):
+            if not name.endswith(".dat"):
+                continue
+            path = os.path.join(data_dir, name)
+            res = _validate_playerdata(path)
+            if res is None:
+                print("skip  %-40s sem ForgeData/PlayerPersisted" % name)
+                continue
+            root_name, root_node, persisted, authority, mirror, balance, excess, new_mirror = res
+            a_cur, m_cur = nbt.read_tp(persisted)
+            entry = ledger["files"].get(name, {})
+            state = entry.get("state")
+            if state in ("PREPARED", "COMMITTED") and a_cur is None and m_cur == entry.get("mirror_after"):
+                print("keep  %-40s ja preparado (txid=%s, estado=%s) [dry-run]"
+                      % (name, entry.get("txid"), state))
+            else:
+                print("prep  %-40s saldo=%d -> espelho=%d, excesso=%d [dry-run]"
+                      % (name, balance, new_mirror, excess))
+            changed += 1
+        print("\n%d arquivo(s) avaliado(s) | nenhum arquivo alterado (dry-run)" % changed)
+        return
+
     lock = jn.acquire_lock(world_arg)
     try:
-        # recuperacao de pendentes
         jn.recover_pending(world_arg)
-
         jn.migrate_old_ledger(world_arg)
         ledger = jn.load_ledger(ledger_path)
 
@@ -72,7 +159,6 @@ def prepare_world(world_arg, dry_run=False):
             state = entry.get("state")
             a_cur, m_cur = nbt.read_tp(persisted)
 
-            # idempotencia: NBT ja no estado preparado -> no-op
             if state == "SUSPECT":
                 raise jn.InconsistentState("transacao SUSPECT para %s; resolucao manual necessaria" % name)
             if state in ("PREPARED", "COMMITTED") and a_cur is None and m_cur == entry.get("mirror_after"):
@@ -80,36 +166,16 @@ def prepare_world(world_arg, dry_run=False):
                 continue
             if state in ("PREPARED", "COMMITTED"):
                 raise jn.InconsistentState(
-                    "ledger incompativel para %s: estado=%s, mirror_after=%r (esperado %r), excess=%r (esperado %r)"
-                    % (name, state, entry.get("mirror_after"), new_mirror, entry.get("excess"), excess))
+                    "ledger incompativel para %s: estado=%s (NBT nao no estado preparado)" % (name, state))
 
-            if dry_run:
-                print("prep  %-40s saldo=%d -> espelho=%d, excesso=%d (dry-run)" % (name, balance, new_mirror, excess))
-                changed += 1
-                continue
-
-            # backup verificavel
             backup_path = os.path.join(broot, name)
-            if os.path.isfile(backup_path):
-                # se ja existe, deve bater com o hash original registrado (se houver)
-                rec_orig = (entry.get("hashes") or {}).get("original")
-                if rec_orig and jn.sha256_file(backup_path) != rec_orig and jn.sha256_file(path) != rec_orig:
-                    raise jn.InconsistentState("backup existente com hash divergente para %s" % name)
-            else:
-                shutil.copy2(path, backup_path)
-            # fsync do backup
-            try:
-                with open(backup_path, "rb") as bf:
-                    os.fsync(bf.fileno())
-            except OSError:
-                pass
+            recorded_original = (entry.get("hashes") or {}).get("original")
+            backup_hash = _ensure_backup(path, backup_path, recorded_original)
             jn._maybe_fault("after_backup")
 
-            txid = str(__import__("uuid").uuid4())
+            txid = str(uuid.uuid4())
             original_hash = jn.sha256_file(path)
-            backup_hash = jn.sha256_file(backup_path)
 
-            # journal PREPARED (antes do NBT)
             jentry = {
                 "txid": txid,
                 "op": "prepare",
@@ -129,19 +195,16 @@ def prepare_world(world_arg, dry_run=False):
             jn.write_journal(world_arg, jentry)
             jn._maybe_fault("after_journal_prepared")
 
-            # aplicar NBT
             persisted["jrmcTpint"] = (nbt.TAG_INT, new_mirror)
             persisted.pop("jrmcTpL", None)
             persisted.pop("jrmcTplong", None)
             nbt.atomic_save(path, root_name, root_node)
             jn._maybe_fault("after_nbt_write")
 
-            # verificar NBT
             rn2, rn2node = nbt.load(path)
             p2 = nbt.player_persisted(rn2node)
             a2, m2 = nbt.read_tp(p2) if p2 is not None else (None, None)
             if not (a2 is None and m2 == new_mirror):
-                # tenta restaurar backup
                 shutil.copy2(backup_path, path)
                 jentry["state"] = "ABORTED"
                 jentry["reason"] = "verificacao pos-escrita falhou (authority=%r, mirror=%r)" % (a2, m2)
@@ -150,7 +213,6 @@ def prepare_world(world_arg, dry_run=False):
             modified_hash = jn.sha256_file(path)
             jn._maybe_fault("after_nbt_verify")
 
-            # ledger COMMITTED
             ledger["files"][name] = {
                 "txid": txid,
                 "state": "COMMITTED",
@@ -171,7 +233,6 @@ def prepare_world(world_arg, dry_run=False):
             jn.save_ledger(ledger_path, ledger)
             jn._maybe_fault("after_ledger_commit")
 
-            # journal COMMITTED
             jentry["state"] = "COMMITTED"
             jentry["hashes"]["modified"] = modified_hash
             jentry["committed_at"] = datetime.datetime.now().isoformat(timespec="seconds")
@@ -182,8 +243,6 @@ def prepare_world(world_arg, dry_run=False):
                   % (name, balance, new_mirror, excess, txid))
 
         print("\n%d arquivo(s) preparado(s) | backup em %s" % (changed, broot))
-        if dry_run:
-            print("(dry-run: nada foi gravado)")
     finally:
         lock.release()
 

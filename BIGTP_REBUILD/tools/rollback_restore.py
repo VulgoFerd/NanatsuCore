@@ -4,16 +4,10 @@ Rode este script depois de reinstalar os tres JARs do BigTP e antes de qualquer
 jogador entrar. A primeira leitura do BigTP migra o espelho para a autoridade, e o
 excesso precisa estar somado antes disso.
 
-Protocolo:
-  1. Validar ledger + playerdata (hashes, txid, estado).
-  2. Lock por mundo.
-  3. Recuperar transacoes pendentes.
-  4. Idempotencia: restore ja COMMITTED -> no-op.
-  5. Journal PREPARED (fsync).
-  6. NBT atomico (soma excesso a jrmcTpL).
-  7. Verificar.
-  8. Ledger COMMITTED.
-  9. Journal COMMITTED.
+Guardas:
+  - Exige estado compativel com a preparacao (NBT sem autoridade LONG).
+  - Recusa autoridade LONG ja existente, salvo se for a mesma transacao ja concluida.
+  - Vincula a restauracao ao txid original do prepare.
 
 Uso:
     python BIGTP_REBUILD/tools/rollback_restore.py --world <servidor> [--dry-run]
@@ -49,6 +43,41 @@ def restore_world(world_arg, dry_run=False):
     if not os.path.isfile(ledger_path):
         raise jn.RollbackError("ledger nao encontrado em %s (rode rollback_prepare.py antes)" % ledger_path)
 
+    # dry-run: somente leitura
+    if dry_run:
+        pendings = [j for j in jn.list_journals(world_arg) if j.get("state") != "COMMITTED"]
+        if pendings:
+            print("dry-run: transacao pendente detectada (txid=%s, estado=%s); "
+                  "execute sem --dry-run para recuperar"
+                  % (pendings[0].get("txid"), pendings[0].get("state")))
+            return
+        ledger = jn.load_ledger(ledger_path)
+        restored = 0
+        for name, entry in sorted(ledger["files"].items()):
+            path = os.path.join(data_dir, name)
+            if not os.path.isfile(path):
+                print("skip  %-40s playerdata ausente" % name)
+                continue
+            prep_entry = _find_prepare_entry(ledger, name)
+            if prep_entry is None:
+                print("skip  %-40s sem preparacao registrada" % name)
+                continue
+            if prep_entry.get("restored"):
+                print("keep  %-40s ja restaurado em %s [dry-run]" % (name, prep_entry.get("restored_at")))
+                continue
+            excess = int(prep_entry.get("excess") or 0)
+            root_name, root_node = nbt.load(path)
+            persisted = nbt.player_persisted(root_node)
+            authority, mirror = nbt.read_tp(persisted) if persisted is not None else (None, None)
+            base = authority if authority is not None else (mirror or 0)
+            new_balance = base + excess
+            if new_balance > LONG_MAX:
+                new_balance = LONG_MAX
+            print("restore %-38s %d + %d = %d [dry-run]" % (name, base, excess, new_balance))
+            restored += 1
+        print("\n%d arquivo(s) avaliado(s) | nenhum arquivo alterado (dry-run)" % restored)
+        return
+
     lock = jn.acquire_lock(world_arg)
     try:
         jn.migrate_old_ledger(world_arg)
@@ -69,30 +98,39 @@ def restore_world(world_arg, dry_run=False):
                 print("skip  %-40s sem preparacao registrada" % name)
                 continue
 
-            excess = int(prep_entry.get("excess") or 0)
-            txid_prepare = prep_entry.get("txid")
-
-            # idempotencia de restore
             if prep_entry.get("restored"):
                 print("keep  %-40s ja restaurado em %s" % (name, prep_entry.get("restored_at")))
                 continue
 
-            # compatibilidade: playerdata deve estar no estado preparado (sem autoridade)
+            excess = int(prep_entry.get("excess") or 0)
+            txid_prepare = prep_entry.get("txid")
+
             root_name, root_node = nbt.load(path)
             persisted = nbt.player_persisted(root_node)
             if persisted is None:
                 raise jn.RollbackError("sem ForgeData/PlayerPersisted em %s" % name)
             authority, mirror = nbt.read_tp(persisted)
 
-            # se ja tem autoridade igual ao esperado pos-restore, considera concluido
+            # Guarda: recusar autoridade LONG ja existente, salvo mesma transacao concluida
             balance_after_expected = None
-            if excess > 0:
-                base = authority if authority is not None else (mirror or 0)
-                balance_after_expected = base + excess
-                if balance_after_expected > LONG_MAX:
-                    balance_after_expected = LONG_MAX
+            base = authority if authority is not None else (mirror or 0)
+            balance_after_expected = base + excess
+            if balance_after_expected > LONG_MAX:
+                balance_after_expected = LONG_MAX
 
-            # journal de restore
+            if authority is not None:
+                # se ja esta no valor restaurado e marcado, seria idempotente (ja tratado acima)
+                if authority == balance_after_expected and prep_entry.get("restored"):
+                    print("keep  %-40s ja restaurado" % name)
+                    continue
+                raise jn.InconsistentState(
+                    "autoridade LONG ja existente em %s (authority=%d); "
+                    "restauracao recusada para evitar duplicacao" % (name, authority))
+
+            # vinculo com txid do prepare
+            if not txid_prepare:
+                raise jn.InconsistentState("prepare sem txid em %s" % name)
+
             txid = str(uuid.uuid4())
             jentry = {
                 "txid": txid,
@@ -101,7 +139,7 @@ def restore_world(world_arg, dry_run=False):
                 "state": "PREPARED",
                 "txid_prepare": txid_prepare,
                 "excess": excess,
-                "balance_before": authority if authority is not None else mirror,
+                "balance_before": base,
                 "balance_after": balance_after_expected,
                 "created_at": datetime.datetime.now().isoformat(timespec="seconds"),
                 "hashes": {
@@ -109,17 +147,9 @@ def restore_world(world_arg, dry_run=False):
                 },
             }
 
-            if dry_run:
-                print("restore %-38s %s + %d = %s (dry-run)"
-                      % (name, jentry["balance_before"], excess, balance_after_expected))
-                restored += 1
-                continue
-
             jn.write_journal(world_arg, jentry)
             jn._maybe_fault("after_journal_prepared")
 
-            # aplicar
-            base = authority if authority is not None else (mirror or 0)
             new_balance = base + excess
             if new_balance > LONG_MAX:
                 new_balance = LONG_MAX
@@ -128,12 +158,10 @@ def restore_world(world_arg, dry_run=False):
             nbt.atomic_save(path, root_name, root_node)
             jn._maybe_fault("after_nbt_write")
 
-            # verificar
             rn2, rn2node = nbt.load(path)
             p2 = nbt.player_persisted(rn2node)
             a2, m2 = nbt.read_tp(p2) if p2 is not None else (None, None)
             if a2 != new_balance:
-                # aborta: nao conseguimos verificar; marca ABORTED
                 jentry["state"] = "ABORTED"
                 jentry["reason"] = "verificacao pos-escrita falhou (authority=%r)" % (a2,)
                 jn.write_journal(world_arg, jentry)
@@ -141,7 +169,6 @@ def restore_world(world_arg, dry_run=False):
             modified_hash = jn.sha256_file(path)
             jn._maybe_fault("after_nbt_verify")
 
-            # ledger COMMITTED
             prep_entry["restored"] = True
             prep_entry["restored_at"] = datetime.datetime.now().isoformat(timespec="seconds")
             prep_entry["state"] = "COMMITTED"
@@ -152,7 +179,6 @@ def restore_world(world_arg, dry_run=False):
             jn.save_ledger(ledger_path, ledger)
             jn._maybe_fault("after_ledger_commit")
 
-            # journal COMMITTED
             jentry["state"] = "COMMITTED"
             jentry["balance_after"] = new_balance
             jentry["hashes"]["modified"] = modified_hash
@@ -163,8 +189,6 @@ def restore_world(world_arg, dry_run=False):
             print("restore %-38s %d + %d = %d (txid=%s)" % (name, base, excess, new_balance, txid))
 
         print("\n%d arquivo(s) restaurado(s)" % restored)
-        if dry_run:
-            print("(dry-run: nada foi gravado)")
     finally:
         lock.release()
 

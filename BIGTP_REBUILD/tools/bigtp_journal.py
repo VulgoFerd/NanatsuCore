@@ -118,39 +118,85 @@ def _mkstemp(directory):
 
 # ---------- lock ----------
 
+def _pid_alive(pid):
+    """Verifica se um PID esta vivo de forma cross-platform."""
+    if pid is None:
+        return None  # desconhecido
+    try:
+        pid = int(pid)
+    except (ValueError, TypeError):
+        return None
+    if pid <= 0:
+        return None
+    # POSIX
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True  # existe, sem permissao
+    except (OSError, NotImplementedError, AttributeError):
+        pass
+    # Windows fallback
+    try:
+        import subprocess
+        out = subprocess.run(
+            ["tasklist", "/FI", "PID eq %d" % pid, "/NH"],
+            capture_output=True, text=True, timeout=5)
+        return str(pid) in (out.stdout or "")
+    except Exception:
+        return None
+
+
 class Lock:
     def __init__(self, path):
         self.path = path
         self.fd = None
+        self.token = None
+
+    def _read_owner(self):
+        try:
+            with open(self.path, "r") as f:
+                lines = f.read().splitlines()
+            pid = lines[0].strip() if lines else ""
+            token = lines[1].strip() if len(lines) > 1 else ""
+            return pid, token
+        except (OSError, ValueError):
+            return None, None
 
     def acquire(self, timeout=30.0):
+        import uuid as _u
+        self.token = str(_u.uuid4())
         deadline = time.time() + timeout
         while True:
             try:
                 self.fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
                 try:
-                    os.write(self.fd, ("%d\n" % os.getpid()).encode("ascii"))
+                    os.write(self.fd, ("%d\n%s\n" % (os.getpid(), self.token)).encode("ascii"))
                     os.fsync(self.fd)
                 except OSError:
                     pass
                 return
             except FileExistsError:
-                # stale lock? check age
-                try:
-                    age = time.time() - os.path.getmtime(self.path)
-                except OSError:
-                    age = 0
-                if age > 120:
+                pid, token = self._read_owner()
+                alive = _pid_alive(pid)
+                # remove apenas se o proprietario estiver morto (PID conhecido e nao vivo)
+                if alive is False:
                     try:
                         os.unlink(self.path)
                         continue
                     except OSError:
                         pass
+                # PID vivo ou desconhecido: nao remover por idade; esperar
                 if time.time() >= deadline:
-                    raise RollbackError("nao foi possivel adquirir lock: %s" % self.path)
+                    raise RollbackError(
+                        "nao foi possivel adquirir lock: %s (proprietario pid=%s, vivo=%s)"
+                        % (self.path, pid, alive))
                 time.sleep(0.2)
 
     def release(self):
+        # libera apenas se o token confere
         if self.fd is not None:
             try:
                 os.close(self.fd)
@@ -158,7 +204,9 @@ class Lock:
                 pass
             self.fd = None
         try:
-            os.unlink(self.path)
+            pid, token = self._read_owner()
+            if token == self.token:
+                os.unlink(self.path)
         except OSError:
             pass
 
