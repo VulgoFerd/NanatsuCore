@@ -745,5 +745,130 @@ class TestAborted(unittest.TestCase):
         self.assertEqual(a2, 2996220978)
 
 
+
+# ---------- Mirror (jrmcTpint) validation on restore ----------
+
+class TestMirrorValidation(Base):
+    """Validacao estrutural do espelho INT (jrmcTpint) antes da restauracao."""
+
+    def _prepare_and_tamper(self, mirror_node):
+        """Prepara e substitui o jrmcTpint pelo node fornecido (ou remove se None)."""
+        rp.prepare_world(self.world)
+        import bigtp_nbt as nbt
+        rn, node = nbt.load(self.path)
+        pp = nbt.player_persisted(node)
+        if mirror_node is None:
+            pp.pop("jrmcTpint", None)
+        else:
+            pp["jrmcTpint"] = mirror_node
+        nbt.atomic_save(self.path, rn, node)
+        before_hash = jn.sha256_file(self.path)
+        return before_hash
+
+    def test_mirror_absent_raises_suspect(self):
+        before = self._prepare_and_tamper(None)
+        with self.assertRaises(jn.SuspectState):
+            rr.restore_world(self.world)
+        # NBT inalterado
+        self.assertEqual(jn.sha256_file(self.path), before)
+        # sem autoridade introduzida
+        a, m = read_tp(self.path)
+        self.assertIsNone(a)
+        # transacao marcada SUSPECT
+        ledger = jn.load_ledger(os.path.join(jn.backup_root(self.world), jn.LEDGER_NAME))
+        self.assertEqual(ledger["files"][self.name].get("state"), "SUSPECT")
+
+    def test_mirror_tag_long_raises_suspect(self):
+        import bigtp_nbt as nbt
+        before = self._prepare_and_tamper((nbt.TAG_LONG, 123))
+        with self.assertRaises(jn.SuspectState):
+            rr.restore_world(self.world)
+        self.assertEqual(jn.sha256_file(self.path), before)
+        a, _ = read_tp(self.path)
+        self.assertIsNone(a)
+
+    def test_mirror_tag_string_raises_suspect(self):
+        import bigtp_nbt as nbt
+        before = self._prepare_and_tamper((nbt.TAG_STRING, "x"))
+        with self.assertRaises(jn.SuspectState):
+            rr.restore_world(self.world)
+        self.assertEqual(jn.sha256_file(self.path), before)
+        a, _ = read_tp(self.path)
+        self.assertIsNone(a)
+
+    def test_mirror_negative_raises_suspect(self):
+        import bigtp_nbt as nbt
+        before = self._prepare_and_tamper((nbt.TAG_INT, -5))
+        with self.assertRaises(jn.SuspectState):
+            rr.restore_world(self.world)
+        self.assertEqual(jn.sha256_file(self.path), before)
+        a, _ = read_tp(self.path)
+        self.assertIsNone(a)
+
+    def test_mirror_valid_after_gain_restores(self):
+        import bigtp_nbt as nbt
+        rp.prepare_world(self.world)
+        excess = 2996220978 - INT_MAX
+        rn, node = nbt.load(self.path)
+        pp = nbt.player_persisted(node)
+        new_mirror = 2000000000
+        pp["jrmcTpint"] = (nbt.TAG_INT, new_mirror)
+        nbt.atomic_save(self.path, rn, node)
+        rr.restore_world(self.world)
+        a, m = read_tp(self.path)
+        expected = new_mirror + excess
+        if expected > LONG_MAX:
+            expected = LONG_MAX
+        self.assertEqual(a, expected)
+        self.assertEqual(m, min(expected, INT_MAX))
+
+    def test_mirror_valid_after_spend_restores(self):
+        import bigtp_nbt as nbt
+        rp.prepare_world(self.world)
+        excess = 2996220978 - INT_MAX
+        rn, node = nbt.load(self.path)
+        pp = nbt.player_persisted(node)
+        new_mirror = 1000000
+        pp["jrmcTpint"] = (nbt.TAG_INT, new_mirror)
+        nbt.atomic_save(self.path, rn, node)
+        rr.restore_world(self.world)
+        a, m = read_tp(self.path)
+        expected = new_mirror + excess
+        if expected > LONG_MAX:
+            expected = LONG_MAX
+        self.assertEqual(a, expected)
+        self.assertEqual(m, min(expected, INT_MAX))
+
+    def test_invalid_cases_do_not_change_nbt_or_partial_tp(self):
+        # caso ausente: nenhum TP devolvido parcialmente (sem autoridade LONG)
+        import bigtp_nbt as nbt
+        before = self._prepare_and_tamper(None)
+        try:
+            rr.restore_world(self.world)
+        except jn.SuspectState:
+            pass
+        a, m = read_tp(self.path)
+        self.assertIsNone(a, "nenhuma autoridade LONG deve ser introduzida")
+        self.assertEqual(jn.sha256_file(self.path), before)
+        # ledger segue SUSPECT (nao COMMITTED)
+        ledger = jn.load_ledger(os.path.join(jn.backup_root(self.world), jn.LEDGER_NAME))
+        self.assertNotEqual(ledger["files"][self.name].get("state"), "COMMITTED")
+
+    def test_valid_restore_no_duplication(self):
+        import bigtp_nbt as nbt
+        rp.prepare_world(self.world)
+        excess = 2996220978 - INT_MAX
+        rn, node = nbt.load(self.path)
+        pp = nbt.player_persisted(node)
+        pp["jrmcTpint"] = (nbt.TAG_INT, 1800000000)
+        nbt.atomic_save(self.path, rn, node)
+        rr.restore_world(self.world)
+        a1, _ = read_tp(self.path)
+        # segunda execucao nao deve duplicar
+        rr.restore_world(self.world)
+        a2, _ = read_tp(self.path)
+        self.assertEqual(a1, a2)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
