@@ -242,6 +242,7 @@ def restore_world(world_arg, dry_run=False, diff=False, atomic=False):
                 prep_entry["restored_at"] = datetime.datetime.now().isoformat(timespec="seconds")
                 prep_entry["state"] = "COMMITTED"
                 prep_entry["txid_restore"] = txid
+                prep_entry["balance_before_restore"] = base
                 prep_entry["balance_after"] = new_balance
                 prep_entry.setdefault("hashes", {})["restored"] = modified_hash
                 ledger["files"][name] = prep_entry
@@ -265,9 +266,50 @@ def restore_world(world_arg, dry_run=False, diff=False, atomic=False):
         except Exception as e:
             if atomic:
                 for rname in restored_names:
-                    # revert not strictly needed (restore writes authority); mark ABORTED
+                    rpath = os.path.join(data_dir, rname)
+                    # determina o mirror pre-restore (stock) para reverter o NBT
+                    rprep = (ledger.get("files", {}) or {}).get(rname, {})
+                    balance_before = rprep.get("balance_before_restore")
+                    if balance_before is None:
+                        # fallback: procura no journal de restore COMMITTED
+                        for j in jn.list_journals(world_arg):
+                            if (j.get("file") == rname and j.get("op") == "restore"
+                                    and j.get("state") == "COMMITTED"
+                                    and j.get("balance_before") is not None):
+                                balance_before = j.get("balance_before")
+                                break
+                    try:
+                        if os.path.isfile(rpath):
+                            rn, rnode = nbt.load(rpath)
+                            rpersisted = nbt.player_persisted(rnode)
+                            if rpersisted is not None:
+                                # remove autoridade LONG reintroduzida pelo restore
+                                rpersisted.pop("jrmcTpL", None)
+                                rpersisted.pop("jrmcTplong", None)
+                                if balance_before is not None:
+                                    mirror_val = balance_before
+                                    if mirror_val > INT_MAX:
+                                        mirror_val = INT_MAX
+                                    rpersisted["jrmcTpint"] = (nbt.TAG_INT, int(mirror_val))
+                                nbt.atomic_save(rpath, rn, rnode)
+                    except Exception:
+                        pass
+                    # reverte estado do ledger para o preparado (nao restaurado)
+                    try:
+                        if rname in (ledger.get("files") or {}):
+                            e2 = dict(ledger["files"][rname])
+                            e2["restored"] = False
+                            e2["state"] = "PREPARED"
+                            e2.pop("txid_restore", None)
+                            e2.pop("balance_after", None)
+                            e2.pop("restored_at", None)
+                            ledger["files"][rname] = e2
+                            jn.save_ledger(ledger_path, ledger)
+                    except Exception:
+                        pass
+                    # marca journals de restore como ABORTED
                     for j in jn.list_journals(world_arg):
-                        if j.get("file") == rname and j.get("state") != "COMMITTED":
+                        if j.get("file") == rname and j.get("op") == "restore" and j.get("state") == "COMMITTED":
                             j["state"] = "ABORTED"
                             j["reason"] = "atomic rollback: %s" % e
                             jn.write_journal(world_arg, j)

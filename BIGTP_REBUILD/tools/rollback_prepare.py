@@ -262,6 +262,13 @@ def prepare_world(world_arg, dry_run=False, diff=False, atomic=False):
                             shutil.copy2(backup_path, path)
                     except Exception:
                         pass
+                    # reverte estado do ledger
+                    try:
+                        if pname in (ledger.get("files") or {}):
+                            ledger["files"].pop(pname, None)
+                            jn.save_ledger(ledger_path, ledger)
+                    except Exception:
+                        pass
                     for j in jn.list_journals(world_arg):
                         if j.get("file") == pname and j.get("state") != "COMMITTED":
                             j["state"] = "ABORTED"
