@@ -31,7 +31,7 @@ Data: 2026-12-06. Escopo: exclusivamente o sistema de rollback
 Suíte: `BIGTP_REBUILD/tools/tests/test_rollback.py`.
 
 ```
-Ran 18 tests in 1.844s
+Ran 41 tests in 4.944s
 OK
 ```
 

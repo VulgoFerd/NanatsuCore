@@ -111,6 +111,18 @@ def restore_world(world_arg, dry_run=False):
                 raise jn.RollbackError("sem ForgeData/PlayerPersisted em %s" % name)
             authority, mirror = nbt.read_tp(persisted)
 
+            # ABORTED: permitir reexecucao manual, revertendo para estado preparado
+            aborted_restore = any(j.get("state") == "ABORTED" and j.get("op") == "restore"
+                                 and j.get("file") == name for j in jn.list_journals(world_arg))
+            if aborted_restore and authority is not None:
+                persisted["jrmcTpint"] = (nbt.TAG_INT, int(prep_entry.get("mirror_after") or INT_MAX))
+                persisted.pop("jrmcTpL", None)
+                persisted.pop("jrmcTplong", None)
+                nbt.atomic_save(path, root_name, root_node)
+                root_name, root_node = nbt.load(path)
+                persisted = nbt.player_persisted(root_node)
+                authority, mirror = nbt.read_tp(persisted)
+
             # Guarda: recusar autoridade LONG ja existente, salvo mesma transacao concluida
             balance_after_expected = None
             base = authority if authority is not None else (mirror or 0)
@@ -162,6 +174,14 @@ def restore_world(world_arg, dry_run=False):
             p2 = nbt.player_persisted(rn2node)
             a2, m2 = nbt.read_tp(p2) if p2 is not None else (None, None)
             if a2 != new_balance:
+                # reverte para o estado preparado (sem autoridade) para permitir reexecucao
+                try:
+                    persisted["jrmcTpint"] = (nbt.TAG_INT, int(prep_entry.get("mirror_after") or INT_MAX))
+                    persisted.pop("jrmcTpL", None)
+                    persisted.pop("jrmcTplong", None)
+                    nbt.atomic_save(path, root_name, root_node)
+                except Exception:
+                    pass
                 jentry["state"] = "ABORTED"
                 jentry["reason"] = "verificacao pos-escrita falhou (authority=%r)" % (a2,)
                 jn.write_journal(world_arg, jentry)

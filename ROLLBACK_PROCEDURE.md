@@ -232,7 +232,7 @@ keep  player.dat   ja restaurado em 2026-...
 - `BIGTP_REBUILD/tools/bigtp_journal.py` — journal, lock, hashes, recuperação, migração de ledger.
 - `BIGTP_REBUILD/tools/rollback_prepare.py` — passo 4.1.
 - `BIGTP_REBUILD/tools/rollback_restore.py` — passo 4.4.
-- Suíte: `BIGTP_REBUILD/tools/tests/test_rollback.py` (18 testes, arquivos reais em diretório temporário, injeção de falha em 5 etapas do prepare + restore).
+- Suíte: `BIGTP_REBUILD/tools/tests/test_rollback.py` (41 testes, arquivos reais em diretório temporário, injeção de falha em 5 etapas do prepare + 4 do restore, dry-run somente leitura, integridade de backup, ABORTED).
 - Evidência bruta: `AUDITORIA_DBC/ROLLBACK_TEST_Server/` (servidor de teste, porta 25568).
 
 ## 9. Hashes dos JARs funcionais (inalterados)

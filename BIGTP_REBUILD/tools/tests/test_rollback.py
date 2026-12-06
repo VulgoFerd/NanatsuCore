@@ -289,19 +289,35 @@ class TestIntegrity(Base):
 
     def test_external_modification_suspect(self):
         rp.prepare_world(self.world)
-        # tamper playerdata externally (append garbage -> invalid NBT)
-        with open(self.path, "ab") as f:
-            f.write(b"\x00")
-        # recover should not crash; should mark suspect or raise
-        try:
-            jn.recover_pending(self.world)
-        except Exception:
-            pass
-        # verify a journal is SUSPECT or an exception occurred; at minimum no silent success
+        # captura o hash do NBT preparado
+        prepared_hash = jn.sha256_file(self.path)
+        # altera o playerdata externamente de forma valida (muda mirror)
+        import bigtp_nbt as nbt
+        rn, node = nbt.load(self.path)
+        pp = nbt.player_persisted(node)
+        pp["jrmcTpint"] = (nbt.TAG_INT, 12345)
+        nbt.atomic_save(self.path, rn, node)
+        # saldo/autoridade nao devem ser alterados pela recuperacao
+        a_before, m_before = nbt.read_tp(nbt.player_persisted(nbt.load(self.path)[1]))
+        # recupera
+        treated = jn.recover_pending(self.world)
+        self.assertTrue(len(treated) >= 1)
+        # journal deve estar SUSPECT
         journals = jn.list_journals(self.world)
-        suspects = [j for j in journals if j.get("state") == "SUSPECT"]
-        # either suspect exists or recovery raised; check no COMMITTED with wrong state
-        self.assertTrue(len(journals) > 0)
+        prep_journals = [j for j in journals if j.get("op") == "prepare"]
+        self.assertTrue(any(j.get("state") == "SUSPECT" for j in prep_journals),
+                        "nenhum journal SUSPECT apos divergencia")
+        # NBT nao deve ter sido alterado indevidamente (sem autoridade introduzida)
+        rn2, node2 = nbt.load(self.path)
+        pp2 = nbt.player_persisted(node2)
+        a2, m2 = nbt.read_tp(pp2)
+        self.assertIsNone(a2, "autoridade LONG nao deve aparecer apos recuperacao SUSPECT")
+        # ledger nao deve marcar COMMITTED com hash divergente
+        ledger = jn.load_ledger(os.path.join(jn.backup_root(self.world), jn.LEDGER_NAME))
+        entry = ledger["files"].get(self.name, {})
+        # ou nao existe ou nao esta COMMITTED com hash modificado igual ao tampered
+        if entry.get("state") == "COMMITTED":
+            self.assertNotEqual(entry.get("hashes", {}).get("modified"), jn.sha256_file(self.path))
 
     def test_concurrency_lock(self):
         lk = jn.acquire_lock(self.world)
@@ -410,6 +426,209 @@ class TestNBTTypePreservation(Base):
         pp = nbt.player_persisted(node)
         self.assertNotIn("jrmcTpL", pp)
         self.assertEqual(pp["jrmcTpint"][0], nbt.TAG_INT)
+
+
+class TestBackupDirect(unittest.TestCase):
+    """Testes diretos de _ensure_backup (atingem efetivamente a funcao)."""
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="rbtest_")
+        self.world, self.path, self.name = make_world(self.tmp)
+        self.broot = jn.backup_root(self.world)
+        os.makedirs(self.broot, exist_ok=True)
+        self.backup_path = os.path.join(self.broot, self.name)
+        jn.set_fault_stage(None)
+
+    def tearDown(self):
+        jn.set_fault_stage(None)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_missing_backup_created(self):
+        if os.path.exists(self.backup_path):
+            os.remove(self.backup_path)
+        h = rp._ensure_backup(self.path, self.backup_path, None)
+        self.assertTrue(os.path.isfile(self.backup_path))
+        self.assertEqual(h, jn.sha256_file(self.backup_path))
+        self.assertEqual(h, jn.sha256_file(self.path))
+
+    def test_hash_mismatch_raises(self):
+        shutil.copy2(self.path, self.backup_path)
+        recorded = "0" * 64
+        with self.assertRaises(jn.InconsistentState) as ctx:
+            rp._ensure_backup(self.path, self.backup_path, recorded)
+        self.assertIn("divergente", str(ctx.exception))
+
+    def test_old_without_hash_matching(self):
+        shutil.copy2(self.path, self.backup_path)
+        h = rp._ensure_backup(self.path, self.backup_path, None)
+        self.assertEqual(h, jn.sha256_file(self.backup_path))
+
+    def test_old_without_hash_divergent(self):
+        shutil.copy2(self.path, self.backup_path)
+        # tamper current playerdata
+        with open(self.path, "ab") as f:
+            f.write(b"\x00")
+        with self.assertRaises(jn.InconsistentState) as ctx:
+            rp._ensure_backup(self.path, self.backup_path, None)
+        self.assertIn("sem hash confiavel", str(ctx.exception))
+
+    def test_partial_corrupt_backup(self):
+        # backup parcial (truncado)
+        with open(self.backup_path, "wb") as f:
+            f.write(b"garbage")
+        with self.assertRaises(jn.InconsistentState):
+            rp._ensure_backup(self.path, self.backup_path, None)
+
+
+class TestDryRunParent(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="rbtest_")
+        self.world, self.path, self.name = make_world(self.tmp)
+        jn.set_fault_stage(None)
+
+    def tearDown(self):
+        jn.set_fault_stage(None)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _snapshot_parent(self):
+        parent = os.path.dirname(os.path.abspath(self.world))
+        out = {}
+        for root, dirs, files in os.walk(parent):
+            for d in dirs:
+                dp = os.path.join(root, d)
+                rel = os.path.relpath(dp, parent)
+                out["dir:" + rel] = True
+            for f in files:
+                fp = os.path.join(root, f)
+                rel = os.path.relpath(fp, parent)
+                out["file:" + rel] = (jn.sha256_file(fp), os.path.getsize(fp))
+        return out
+
+    def test_dry_run_no_parent_changes(self):
+        # journal/ledger existentes pre-criados
+        broot = jn.backup_root(self.world)
+        os.makedirs(broot, exist_ok=True)
+        os.makedirs(jn.journal_dir(self.world), exist_ok=True)
+        # criar um journal pendente
+        import json
+        txid = "pending-dry"
+        with open(os.path.join(jn.journal_dir(self.world), txid + ".json"), "w") as f:
+            json.dump({"txid": txid, "op": "prepare", "file": self.name, "state": "PREPARED"}, f)
+        jn.save_ledger(os.path.join(broot, jn.LEDGER_NAME), {"schema_version": jn.SCHEMA_VERSION, "files": {}})
+        before = self._snapshot_parent()
+        # dry-run em ambos scripts
+        rp.prepare_world(self.world, dry_run=True)
+        rr.restore_world(self.world, dry_run=True)
+        after = self._snapshot_parent()
+        self.assertEqual(before, after)
+
+    def test_dry_run_missing_backup_dir(self):
+        # garantir que broot nao existe
+        broot = jn.backup_root(self.world)
+        if os.path.exists(broot):
+            shutil.rmtree(broot)
+        before = self._snapshot_parent()
+        rp.prepare_world(self.world, dry_run=True)
+        after = self._snapshot_parent()
+        self.assertEqual(before, after)
+        self.assertFalse(os.path.exists(broot))
+
+
+class TestAborted(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="rbtest_")
+        self.world, self.path, self.name = make_world(self.tmp)
+        jn.set_fault_stage(None)
+
+    def tearDown(self):
+        jn.set_fault_stage(None)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _make_prepared_state(self):
+        rp.prepare_world(self.world)
+        ledger_path = os.path.join(jn.backup_root(self.world), jn.LEDGER_NAME)
+        return ledger_path
+
+    def test_prepare_aborted_recovery_skipped(self):
+        self._make_prepared_state()
+        broot = jn.backup_root(self.world)
+        # reverter NBT para original (simula backup restaurado)
+        backup_path = os.path.join(broot, self.name)
+        shutil.copy2(backup_path, self.path)
+        # marcar journal como ABORTED
+        journals = jn.list_journals(self.world)
+        for j in journals:
+            if j.get("op") == "prepare":
+                j["state"] = "ABORTED"
+                j["reason"] = "teste"
+                jn.write_journal(self.world, j)
+        # recuperacao repetida nao re-aplica
+        before_hash = jn.sha256_file(self.path)
+        jn.recover_pending(self.world)
+        jn.recover_pending(self.world)
+        after_hash = jn.sha256_file(self.path)
+        self.assertEqual(before_hash, after_hash)
+        # journal continua ABORTED
+        journals2 = jn.list_journals(self.world)
+        self.assertTrue(any(j.get("state") == "ABORTED" for j in journals2))
+
+    def test_prepare_aborted_manual_rerun(self):
+        self._make_prepared_state()
+        broot = jn.backup_root(self.world)
+        backup_path = os.path.join(broot, self.name)
+        shutil.copy2(backup_path, self.path)
+        journals = jn.list_journals(self.world)
+        for j in journals:
+            if j.get("op") == "prepare":
+                j["state"] = "ABORTED"
+                jn.write_journal(self.world, j)
+        # reexecucao manual deve preparar de novo
+        rp.prepare_world(self.world)
+        a, m = read_tp(self.path)
+        self.assertIsNone(a)
+        self.assertEqual(m, INT_MAX)
+
+    def test_restore_aborted_recovery_skipped(self):
+        self._make_prepared_state()
+        rr.restore_world(self.world)
+        broot = jn.backup_root(self.world)
+        ledger_path = os.path.join(broot, jn.LEDGER_NAME)
+        ledger = jn.load_ledger(ledger_path)
+        # reverter ledger para nao-restaurado (simula ABORTED)
+        ledger["files"][self.name]["restored"] = False
+        jn.save_ledger(ledger_path, ledger)
+        # reverter NBT para estado preparado
+        import bigtp_nbt as nbt
+        rn, node = nbt.load(self.path)
+        # path currently restored (authority present); revert to prepared: remove authority
+        pp = nbt.player_persisted(node)
+        pp.pop("jrmcTpL", None)
+        pp["jrmcTpint"] = (nbt.TAG_INT, INT_MAX)
+        nbt.atomic_save(self.path, rn, node)
+        # marcar um journal de restore como ABORTED
+        # criar journal restore ABORTED
+        import uuid
+        txid = str(uuid.uuid4())
+        jentry = {
+            "txid": txid, "op": "restore", "file": self.name,
+            "state": "ABORTED", "excess": 848737331,
+            "balance_before": INT_MAX, "balance_after": 2996220978,
+        }
+        jn.write_journal(self.world, jentry)
+        before = jn.sha256_file(self.path)
+        jn.recover_pending(self.world)
+        jn.recover_pending(self.world)
+        after = jn.sha256_file(self.path)
+        self.assertEqual(before, after)
+
+    def test_restore_aborted_manual_rerun(self):
+        self._make_prepared_state()
+        # prepared state NBT (no authority)
+        a, m = read_tp(self.path)
+        self.assertIsNone(a)
+        # reexecucao de restore deve funcionar
+        rr.restore_world(self.world)
+        a2, m2 = read_tp(self.path)
+        self.assertEqual(a2, 2996220978)
 
 
 if __name__ == "__main__":

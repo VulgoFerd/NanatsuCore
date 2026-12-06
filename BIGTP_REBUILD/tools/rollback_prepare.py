@@ -100,13 +100,9 @@ def prepare_world(world_arg, dry_run=False):
     data_dir = jn.playerdata_dir(world_arg)
     broot = jn.backup_root(world_arg)
     ledger_path = os.path.join(broot, jn.LEDGER_NAME)
-    os.makedirs(broot, exist_ok=True)
 
-    # dry-run: somente leitura
+    # dry-run: somente leitura (nao cria nenhum diretorio/arquivo)
     if dry_run:
-        pendings = [j for j in jn.list_journals(world_arg)
-                    if j.get("state") not in ("COMMITTED", None)]
-        # list_journals may be empty if no dir
         allj = jn.list_journals(world_arg)
         pendings = [j for j in allj if j.get("state") != "COMMITTED"]
         if pendings:
@@ -158,6 +154,14 @@ def prepare_world(world_arg, dry_run=False):
             entry = ledger["files"].get(name, {})
             state = entry.get("state")
             a_cur, m_cur = nbt.read_tp(persisted)
+
+            # ABORTED: permitir reexecucao manual (limpa entrada do ledger)
+            aborted = any(j.get("state") == "ABORTED" and j.get("file") == name
+                          for j in jn.list_journals(world_arg))
+            if aborted:
+                ledger["files"].pop(name, None)
+                entry = {}
+                state = None
 
             if state == "SUSPECT":
                 raise jn.InconsistentState("transacao SUSPECT para %s; resolucao manual necessaria" % name)

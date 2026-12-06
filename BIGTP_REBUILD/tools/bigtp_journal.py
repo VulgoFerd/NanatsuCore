@@ -354,6 +354,40 @@ def recover_pending(world_arg, apply_prepare_fn=None, apply_restore_fn=None):
     for j in list_journals(world_arg):
         state = j.get("state")
         if state == "COMMITTED":
+            # verifica integridade: se o arquivo foi alterado externamente, marca SUSPECT
+            fname = j.get("file")
+            if fname and (j.get("hashes") or {}).get("modified"):
+                # se ja restaurado, o hash do prepare esta obsoleto (ignorar)
+                try:
+                    ledger_path = os.path.join(backup_root(world_arg), LEDGER_NAME)
+                    ledger = load_ledger(ledger_path)
+                    entry = ledger.get("files", {}).get(fname, {})
+                    if entry.get("restored"):
+                        continue
+                except Exception:
+                    pass
+                data_dir = playerdata_dir(world_arg)
+                path = os.path.join(data_dir, fname)
+                if os.path.isfile(path):
+                    if sha256_file(path) != (j.get("hashes") or {}).get("modified"):
+                        j["state"] = "SUSPECT"
+                        j["reason"] = "playerdata alterado externamente (hash divergente)"
+                        write_journal(world_arg, j)
+                        # refletir no ledger
+                        try:
+                            ledger_path = os.path.join(backup_root(world_arg), LEDGER_NAME)
+                            ledger = load_ledger(ledger_path)
+                            if fname in ledger.get("files", {}):
+                                ledger["files"][fname]["state"] = "SUSPECT"
+                                save_ledger(ledger_path, ledger)
+                        except Exception:
+                            pass
+                        treated.append(j.get("txid"))
+            continue
+        # ABORTED e SUSPECT nao sao reaplicados automaticamente: exigem
+        # intervencao manual (ou reexecucao explicita do script).
+        if state in ("ABORTED", "SUSPECT"):
+            treated.append(j.get("txid"))
             continue
         txid = j.get("txid")
         op = j.get("op")
@@ -372,6 +406,8 @@ def recover_pending(world_arg, apply_prepare_fn=None, apply_restore_fn=None):
 
 
 def _recover_prepare(world_arg, j):
+    if j.get("state") in ("ABORTED", "SUSPECT"):
+        return j.get("txid")
     txid = j["txid"]
     fname = j["file"]
     data_dir = playerdata_dir(world_arg)
@@ -483,6 +519,8 @@ def _commit_prepare(world_arg, j, path, modified_hash):
 
 
 def _recover_restore(world_arg, j):
+    if j.get("state") in ("ABORTED", "SUSPECT"):
+        return j.get("txid")
     txid = j["txid"]
     fname = j["file"]
     data_dir = playerdata_dir(world_arg)
