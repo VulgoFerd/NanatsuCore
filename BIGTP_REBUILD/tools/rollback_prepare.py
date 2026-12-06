@@ -13,9 +13,8 @@ Protocolo (ver bigtp_journal.py):
   10. Journal COMMITTED.
 
 Uso:
-    python BIGTP_REBUILD/tools/rollback_prepare.py --world <servidor> [--dry-run]
+    python BIGTP_REBUILD/tools/rollback_prepare.py --world <servidor> [--dry-run] [--diff] [--atomic]
 """
-
 import argparse
 import datetime
 import os
@@ -45,7 +44,6 @@ def _validate_playerdata(path):
 
 
 def _atomic_backup(src, dst):
-    """Copia src -> dst de forma atomica e recuperavel."""
     directory = os.path.dirname(os.path.abspath(dst)) or "."
     os.makedirs(directory, exist_ok=True)
     tmp = dst + (".tmp.%d" % os.getpid())
@@ -67,12 +65,6 @@ def _atomic_backup(src, dst):
 
 
 def _ensure_backup(path, backup_path, recorded_original_hash):
-    """Garante backup verificavel. Retorna hash do backup.
-
-    - Se backup nao existe: cria atomicamente.
-    - Se backup existe: exige correspondencia com o hash registrado (se houver)
-      ou, para backups antigos sem hash, exige que backup == playerdata atual.
-    """
     if not os.path.isfile(backup_path):
         _atomic_backup(path, backup_path)
         return jn.sha256_file(backup_path)
@@ -87,7 +79,6 @@ def _ensure_backup(path, backup_path, recorded_original_hash):
                 % (backup_hash, recorded_original_hash))
         return backup_hash
 
-    # backup antigo sem hash confiavel: so aceita se backup == playerdata atual
     if backup_hash != current_hash:
         raise jn.InconsistentState(
             "backup antigo sem hash confiavel e divergente do playerdata "
@@ -96,12 +87,18 @@ def _ensure_backup(path, backup_path, recorded_original_hash):
     return backup_hash
 
 
-def prepare_world(world_arg, dry_run=False):
+def prepare_world(world_arg, dry_run=False, diff=False, atomic=False):
     data_dir = jn.playerdata_dir(world_arg)
     broot = jn.backup_root(world_arg)
     ledger_path = os.path.join(broot, jn.LEDGER_NAME)
 
-    # dry-run: somente leitura (nao cria nenhum diretorio/arquivo)
+    try:
+        sch_issues = jn.schema_probe(world_arg)
+        for si in sch_issues:
+            print("AVISO schema: %s" % si)
+    except Exception:
+        pass
+
     if dry_run:
         allj = jn.list_journals(world_arg)
         pendings = [j for j in allj if j.get("state") != "COMMITTED"]
@@ -130,6 +127,9 @@ def prepare_world(world_arg, dry_run=False):
             else:
                 print("prep  %-40s saldo=%d -> espelho=%d, excesso=%d [dry-run]"
                       % (name, balance, new_mirror, excess))
+                if diff:
+                    print("     diff: jrmcTpL: %s -> (removido)" % (authority,))
+                    print("     diff: jrmcTpint: %s -> %s" % (mirror, new_mirror))
             changed += 1
         print("\n%d arquivo(s) avaliado(s) | nenhum arquivo alterado (dry-run)" % changed)
         return
@@ -141,112 +141,134 @@ def prepare_world(world_arg, dry_run=False):
         ledger = jn.load_ledger(ledger_path)
 
         changed = 0
-        for name in sorted(os.listdir(data_dir)):
-            if not name.endswith(".dat"):
-                continue
-            path = os.path.join(data_dir, name)
-            res = _validate_playerdata(path)
-            if res is None:
-                print("skip  %-40s sem ForgeData/PlayerPersisted" % name)
-                continue
-            root_name, root_node, persisted, authority, mirror, balance, excess, new_mirror = res
+        prepared_names = []
+        try:
+            for name in sorted(os.listdir(data_dir)):
+                if not name.endswith(".dat"):
+                    continue
+                path = os.path.join(data_dir, name)
+                res = _validate_playerdata(path)
+                if res is None:
+                    print("skip  %-40s sem ForgeData/PlayerPersisted" % name)
+                    continue
+                root_name, root_node, persisted, authority, mirror, balance, excess, new_mirror = res
 
-            entry = ledger["files"].get(name, {})
-            state = entry.get("state")
-            a_cur, m_cur = nbt.read_tp(persisted)
+                entry = ledger["files"].get(name, {})
+                state = entry.get("state")
+                a_cur, m_cur = nbt.read_tp(persisted)
 
-            # ABORTED: permitir reexecucao manual (limpa entrada do ledger)
-            aborted = any(j.get("state") == "ABORTED" and j.get("file") == name
-                          for j in jn.list_journals(world_arg))
-            if aborted:
-                ledger["files"].pop(name, None)
-                entry = {}
-                state = None
+                aborted = any(j.get("state") == "ABORTED" and j.get("file") == name
+                              for j in jn.list_journals(world_arg))
+                if aborted:
+                    ledger["files"].pop(name, None)
+                    entry = {}
+                    state = None
 
-            if state == "SUSPECT":
-                raise jn.InconsistentState("transacao SUSPECT para %s; resolucao manual necessaria" % name)
-            if state in ("PREPARED", "COMMITTED") and a_cur is None and m_cur == entry.get("mirror_after"):
-                print("keep  %-40s ja preparado (txid=%s, estado=%s)" % (name, entry.get("txid"), state))
-                continue
-            if state in ("PREPARED", "COMMITTED"):
-                raise jn.InconsistentState(
-                    "ledger incompativel para %s: estado=%s (NBT nao no estado preparado)" % (name, state))
+                if state == "SUSPECT":
+                    raise jn.InconsistentState("transacao SUSPECT para %s; resolucao manual necessaria" % name)
+                if state in ("PREPARED", "COMMITTED") and a_cur is None and m_cur == entry.get("mirror_after"):
+                    print("keep  %-40s ja preparado (txid=%s, estado=%s)" % (name, entry.get("txid"), state))
+                    continue
+                if state in ("PREPARED", "COMMITTED"):
+                    raise jn.InconsistentState(
+                        "ledger incompativel para %s: estado=%s (NBT nao no estado preparado)" % (name, state))
 
-            backup_path = os.path.join(broot, name)
-            recorded_original = (entry.get("hashes") or {}).get("original")
-            backup_hash = _ensure_backup(path, backup_path, recorded_original)
-            jn._maybe_fault("after_backup")
+                backup_path = os.path.join(broot, name)
+                recorded_original = (entry.get("hashes") or {}).get("original")
+                backup_hash = _ensure_backup(path, backup_path, recorded_original)
+                jn._maybe_fault("after_backup")
 
-            txid = str(uuid.uuid4())
-            original_hash = jn.sha256_file(path)
+                txid = str(uuid.uuid4())
+                original_hash = jn.sha256_file(path)
 
-            jentry = {
-                "txid": txid,
-                "op": "prepare",
-                "file": name,
-                "state": "PREPARED",
-                "authority_before": authority,
-                "mirror_before": mirror,
-                "mirror_after": new_mirror,
-                "excess": excess,
-                "balance": balance,
-                "hashes": {
-                    "original": original_hash,
-                    "backup": backup_hash,
-                },
-                "created_at": datetime.datetime.now().isoformat(timespec="seconds"),
-            }
-            jn.write_journal(world_arg, jentry)
-            jn._maybe_fault("after_journal_prepared")
-
-            persisted["jrmcTpint"] = (nbt.TAG_INT, new_mirror)
-            persisted.pop("jrmcTpL", None)
-            persisted.pop("jrmcTplong", None)
-            nbt.atomic_save(path, root_name, root_node)
-            jn._maybe_fault("after_nbt_write")
-
-            rn2, rn2node = nbt.load(path)
-            p2 = nbt.player_persisted(rn2node)
-            a2, m2 = nbt.read_tp(p2) if p2 is not None else (None, None)
-            if not (a2 is None and m2 == new_mirror):
-                shutil.copy2(backup_path, path)
-                jentry["state"] = "ABORTED"
-                jentry["reason"] = "verificacao pos-escrita falhou (authority=%r, mirror=%r)" % (a2, m2)
+                jentry = {
+                    "txid": txid,
+                    "op": "prepare",
+                    "file": name,
+                    "state": "PREPARED",
+                    "authority_before": authority,
+                    "mirror_before": mirror,
+                    "mirror_after": new_mirror,
+                    "excess": excess,
+                    "balance": balance,
+                    "hashes": {
+                        "original": original_hash,
+                        "backup": backup_hash,
+                    },
+                    "created_at": datetime.datetime.now().isoformat(timespec="seconds"),
+                }
                 jn.write_journal(world_arg, jentry)
-                raise jn.RollbackError("verificacao pos-escrita falhou para %s" % name)
-            modified_hash = jn.sha256_file(path)
-            jn._maybe_fault("after_nbt_verify")
+                jn._maybe_fault("after_journal_prepared")
 
-            ledger["files"][name] = {
-                "txid": txid,
-                "state": "COMMITTED",
-                "authority_before": authority,
-                "mirror_before": mirror,
-                "mirror_after": new_mirror,
-                "excess": excess,
-                "balance": balance,
-                "prepared": True,
-                "prepared_at": datetime.datetime.now().isoformat(timespec="seconds"),
-                "hashes": {
-                    "original": original_hash,
-                    "backup": backup_hash,
-                    "modified": modified_hash,
-                },
-                "schema_version": jn.SCHEMA_VERSION,
-            }
-            jn.save_ledger(ledger_path, ledger)
-            jn._maybe_fault("after_ledger_commit")
+                persisted["jrmcTpint"] = (nbt.TAG_INT, new_mirror)
+                persisted.pop("jrmcTpL", None)
+                persisted.pop("jrmcTplong", None)
+                nbt.atomic_save(path, root_name, root_node)
+                jn._maybe_fault("after_nbt_write")
 
-            jentry["state"] = "COMMITTED"
-            jentry["hashes"]["modified"] = modified_hash
-            jentry["committed_at"] = datetime.datetime.now().isoformat(timespec="seconds")
-            jn.write_journal(world_arg, jentry)
+                rn2, rn2node = nbt.load(path)
+                p2 = nbt.player_persisted(rn2node)
+                a2, m2 = nbt.read_tp(p2) if p2 is not None else (None, None)
+                if not (a2 is None and m2 == new_mirror):
+                    shutil.copy2(backup_path, path)
+                    jentry["state"] = "ABORTED"
+                    jentry["reason"] = "verificacao pos-escrita falhou (authority=%r, mirror=%r)" % (a2, m2)
+                    jn.write_journal(world_arg, jentry)
+                    raise jn.RollbackError("verificacao pos-escrita falhou para %s" % name)
+                modified_hash = jn.sha256_file(path)
+                jn._maybe_fault("after_nbt_verify")
 
-            changed += 1
-            print("prep  %-40s saldo=%d -> espelho=%d, excesso=%d (txid=%s)"
-                  % (name, balance, new_mirror, excess, txid))
+                ledger["files"][name] = {
+                    "txid": txid,
+                    "state": "COMMITTED",
+                    "authority_before": authority,
+                    "mirror_before": mirror,
+                    "mirror_after": new_mirror,
+                    "excess": excess,
+                    "balance": balance,
+                    "prepared": True,
+                    "prepared_at": datetime.datetime.now().isoformat(timespec="seconds"),
+                    "hashes": {
+                        "original": original_hash,
+                        "backup": backup_hash,
+                        "modified": modified_hash,
+                    },
+                    "schema_version": jn.SCHEMA_VERSION,
+                }
+                jn.save_ledger(ledger_path, ledger)
+                jn._maybe_fault("after_ledger_commit")
 
-        print("\n%d arquivo(s) preparado(s) | backup em %s" % (changed, broot))
+                jentry["state"] = "COMMITTED"
+                jentry["hashes"]["modified"] = modified_hash
+                jentry["committed_at"] = datetime.datetime.now().isoformat(timespec="seconds")
+                jn.write_journal(world_arg, jentry)
+
+                prepared_names.append(name)
+                changed += 1
+                if diff:
+                    print("     diff: jrmcTpL: %s -> (removido)" % (authority,))
+                    print("     diff: jrmcTpint: %s -> %s" % (mirror, new_mirror))
+                print("prep  %-40s saldo=%d -> espelho=%d, excesso=%d (txid=%s)"
+                      % (name, balance, new_mirror, excess, txid))
+
+            print("\n%d arquivo(s) preparado(s) | backup em %s" % (changed, broot))
+        except Exception as e:
+            if atomic:
+                for pname in prepared_names:
+                    backup_path = os.path.join(broot, pname)
+                    path = os.path.join(data_dir, pname)
+                    try:
+                        if os.path.isfile(backup_path):
+                            shutil.copy2(backup_path, path)
+                    except Exception:
+                        pass
+                    for j in jn.list_journals(world_arg):
+                        if j.get("file") == pname and j.get("state") != "COMMITTED":
+                            j["state"] = "ABORTED"
+                            j["reason"] = "atomic rollback: %s" % e
+                            jn.write_journal(world_arg, j)
+                print("ATOMIC ROLLBACK: %s" % e)
+            raise
     finally:
         lock.release()
 
@@ -255,8 +277,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--world", required=True, help="diretorio do servidor ou do mundo")
     parser.add_argument("--dry-run", action="store_true", help="mostra o que faria, sem gravar")
+    parser.add_argument("--diff", action="store_true", help="mostra diff detalhado por arquivo")
+    parser.add_argument("--atomic", action="store_true", help="preparacao atomica por mundo (rollback em falha)")
     args = parser.parse_args()
-    prepare_world(args.world, dry_run=args.dry_run)
+    prepare_world(args.world, dry_run=args.dry_run, diff=args.diff, atomic=args.atomic)
 
 
 if __name__ == "__main__":

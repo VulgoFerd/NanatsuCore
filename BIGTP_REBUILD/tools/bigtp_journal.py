@@ -611,6 +611,274 @@ def _recover_restore(world_arg, j):
     return txid
 
 
+def verify_world(world_arg):
+    """Auditoria somente leitura do estado de rollback de um mundo.
+
+    Retorna (ok, issues) onde issues e uma lista de strings descrevendo
+    problemas encontrados. Nao modifica nada.
+    """
+    issues = []
+    # lock
+    lp = lock_path(world_arg)
+    if os.path.isfile(lp):
+        try:
+            with open(lp) as f:
+                lines = f.read().splitlines()
+            pid = lines[0].strip() if lines else ""
+            alive = _pid_alive(pid)
+            if alive is True:
+                issues.append("lock ativo (pid=%s vivo)" % pid)
+            elif alive is False:
+                issues.append("lock orfao (pid=%s morto) - removivel" % pid)
+            else:
+                issues.append("lock com proprietario desconhecido (pid=%r)" % pid)
+        except Exception as e:
+            issues.append("erro ao ler lock: %s" % e)
+
+    broot = backup_root(world_arg)
+    ledger_path = os.path.join(broot, LEDGER_NAME)
+    ledger = None
+    if os.path.isfile(ledger_path):
+        try:
+            ledger = load_ledger(ledger_path)
+        except Exception as e:
+            issues.append("ledger invalido: %s" % e)
+            ledger = None
+    else:
+        # sem ledger pode ser ok se nunca preparado; apenas informativo
+        pass
+
+    # journals
+    journals = []
+    try:
+        journals = list_journals(world_arg)
+    except Exception as e:
+        issues.append("erro ao listar journals: %s" % e)
+    suspect_js = [j for j in journals if j.get("state") == "SUSPECT"]
+    pending_js = [j for j in journals if j.get("state") not in ("COMMITTED",)]
+    if suspect_js:
+        issues.append("%d journal(s) SUSPECT: %s" % (len(suspect_js),
+                      ", ".join(j.get("txid", "?")[:8] for j in suspect_js)))
+    if pending_js:
+        issues.append("%d journal(s) nao-COMMITTED: %s" % (len(pending_js),
+                      ", ".join("%s/%s" % (j.get("op"), j.get("state")) for j in pending_js)))
+
+    # ledger entries
+    if ledger is not None:
+        for name, entry in (ledger.get("files") or {}).items():
+            if not isinstance(entry, dict):
+                issues.append("entrada invalida no ledger: %s" % name)
+                continue
+            if entry.get("state") == "SUSPECT":
+                issues.append("ledger SUSPECT: %s" % name)
+            # backup existence + hash
+            backup_path = os.path.join(broot, name)
+            if entry.get("prepared") and not os.path.isfile(backup_path):
+                issues.append("backup ausente para %s" % name)
+            recorded = (entry.get("hashes") or {}).get("backup")
+            if recorded and os.path.isfile(backup_path):
+                try:
+                    if sha256_file(backup_path) != recorded:
+                        issues.append("hash do backup divergente: %s" % name)
+                except Exception as e:
+                    issues.append("erro ao hashear backup %s: %s" % (name, e))
+            # required fields
+            for fld in ("txid", "state"):
+                if fld not in entry:
+                    issues.append("entrada %s sem campo %s" % (name, fld))
+
+    # playerdata structural validity
+    try:
+        pdata = playerdata_dir(world_arg)
+    except Exception as e:
+        issues.append(str(e))
+        pdata = None
+    if pdata and os.path.isdir(pdata):
+        for fn in sorted(os.listdir(pdata)):
+            if not fn.endswith(".dat"):
+                continue
+            path = os.path.join(pdata, fn)
+            try:
+                import bigtp_nbt as _nbt
+                _rn, _node = _nbt.load(path)
+                _pp = _nbt.player_persisted(_node)
+                if _pp is None:
+                    issues.append("playerdata sem ForgeData/PlayerPersisted: %s" % fn)
+            except Exception as e:
+                issues.append("playerdata ilegivel %s: %s" % (fn, e))
+
+    # schema probe: TP fields present?
+    schema_issues = schema_probe(world_arg)
+    issues.extend(schema_issues)
+
+    return (len(issues) == 0, issues)
+
+
+def status_world(world_arg):
+    """Resumo do estado de rollback de um mundo (somente leitura)."""
+    broot = backup_root(world_arg)
+    ledger_path = os.path.join(broot, LEDGER_NAME)
+    ledger = None
+    try:
+        if os.path.isfile(ledger_path):
+            ledger = load_ledger(ledger_path)
+    except Exception:
+        ledger = None
+    journals = []
+    try:
+        journals = list_journals(world_arg)
+    except Exception:
+        journals = []
+    counts = {"PREPARED": 0, "COMMITTED": 0, "ABORTED": 0, "SUSPECT": 0, "UNKNOWN": 0}
+    files = []
+    if ledger is not None:
+        for name, entry in sorted((ledger.get("files") or {}).items()):
+            st = entry.get("state", "UNKNOWN")
+            counts[st] = counts.get(st, 0) + 1
+            files.append({
+                "name": name,
+                "state": st,
+                "prepared": bool(entry.get("prepared")),
+                "restored": bool(entry.get("restored")),
+                "excess": entry.get("excess"),
+            })
+    pending = [j for j in journals if j.get("state") != "COMMITTED"]
+    suspect_files = [f["name"] for f in files if f["state"] == "SUSPECT"]
+    return {
+        "world": os.path.abspath(world_arg),
+        "backup_root": broot,
+        "ledger_exists": os.path.isfile(ledger_path),
+        "counts": counts,
+        "files": files,
+        "journals_total": len(journals),
+        "journals_pending": len(pending),
+        "suspect_files": suspect_files,
+        "lock_exists": os.path.isfile(lock_path(world_arg)),
+    }
+
+
+def explain_tx(world_arg, txid):
+    """Explica uma transacao (journal) em texto legivel. Somente leitura."""
+    # procura journal direto
+    j = read_journal(world_arg, txid)
+    if j is None:
+        # busca por txid em todos os journals
+        for cand in list_journals(world_arg):
+            if cand.get("txid") == txid:
+                j = cand
+                break
+    lines = []
+    if j is None:
+        lines.append("journal nao encontrado para txid=%s" % txid)
+        # tenta no ledger
+        broot = backup_root(world_arg)
+        ledger_path = os.path.join(broot, LEDGER_NAME)
+        if os.path.isfile(ledger_path):
+            try:
+                ledger = load_ledger(ledger_path)
+                for name, entry in (ledger.get("files") or {}).items():
+                    if entry.get("txid") == txid or entry.get("txid_restore") == txid or entry.get("txid_prepare") == txid:
+                        lines.append("ledger entry %s: %s" % (name, json.dumps(entry, indent=2)))
+            except Exception as e:
+                lines.append("erro ao ler ledger: %s" % e)
+        return "\n".join(lines)
+    lines.append("txid: %s" % j.get("txid"))
+    lines.append("op: %s" % j.get("op"))
+    lines.append("file: %s" % j.get("file"))
+    lines.append("state: %s" % j.get("state"))
+    if j.get("reason"):
+        lines.append("reason: %s" % j.get("reason"))
+    if j.get("created_at"):
+        lines.append("created_at: %s" % j.get("created_at"))
+    if j.get("updated_at"):
+        lines.append("updated_at: %s" % j.get("updated_at"))
+    if j.get("committed_at"):
+        lines.append("committed_at: %s" % j.get("committed_at"))
+    for k in ("txid_prepare", "excess", "balance_before", "balance_after",
+              "mirror_before", "mirror_after", "authority_before"):
+        if k in j and j.get(k) is not None:
+            lines.append("%s: %s" % (k, j.get(k)))
+    if j.get("hashes"):
+        lines.append("hashes:")
+        for hk, hv in (j.get("hashes") or {}).items():
+            lines.append("  %s: %s" % (hk, hv))
+    return "\n".join(lines)
+
+
+def schema_probe(world_arg):
+    """Detecta incompatibilidade de esquema NBT (campos TP ausentes/renomeados).
+
+    Retorna lista de issues (vazia se ok).
+    """
+    issues = []
+    try:
+        pdata = playerdata_dir(world_arg)
+    except Exception as e:
+        return [str(e)]
+    if not os.path.isdir(pdata):
+        return issues
+    for fn in sorted(os.listdir(pdata)):
+        if not fn.endswith(".dat"):
+            continue
+        path = os.path.join(pdata, fn)
+        try:
+            import bigtp_nbt as _nbt
+            _rn, _node = _nbt.load(path)
+            _pp = _nbt.player_persisted(_node)
+            if _pp is None:
+                issues.append("%s: ForgeData/PlayerPersisted ausente" % fn)
+                continue
+            has_authority = "jrmcTpL" in _pp
+            has_mirror = "jrmcTpint" in _pp
+            if not has_authority and not has_mirror:
+                issues.append("%s: nenhum campo de TP (jrmcTpL/jrmcTpint) encontrado - possivel renomeacao de esquema" % fn)
+            # type checks
+            if has_mirror:
+                node = _pp.get("jrmcTpint")
+                if not (isinstance(node, tuple) and node[0] == 3):
+                    issues.append("%s: jrmcTpint com tipo inesperado: %r" % (fn, node))
+            if has_authority:
+                node = _pp.get("jrmcTpL")
+                if not (isinstance(node, tuple) and node[0] == 4):
+                    issues.append("%s: jrmcTpL com tipo inesperado: %r" % (fn, node))
+        except Exception as e:
+            issues.append("%s: erro ao ler NBT: %s" % (fn, e))
+    return issues
+
+
+def export_backup(world_arg, dest):
+    """Exporta o diretorio de backup para `dest` com manifesto de hashes."""
+    import shutil
+    broot = backup_root(world_arg)
+    if not os.path.isdir(broot):
+        raise RollbackError("backup inexistente: %s" % broot)
+    os.makedirs(dest, exist_ok=True)
+    # copia conteudo
+    for item in os.listdir(broot):
+        src = os.path.join(broot, item)
+        dst = os.path.join(dest, item)
+        if os.path.isdir(src):
+            if os.path.exists(dst):
+                shutil.rmtree(dst)
+            shutil.copytree(src, dst)
+        else:
+            shutil.copy2(src, dst)
+    # manifesto
+    manifest = {"world": os.path.abspath(world_arg),
+                "exported_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "files": {}}
+    for root, _, files in os.walk(dest):
+        for f in files:
+            if f == "manifest.json":
+                continue
+            fp = os.path.join(root, f)
+            rel = os.path.relpath(fp, dest)
+            manifest["files"][rel] = sha256_file(fp)
+    atomic_write_text(os.path.join(dest, "manifest.json"),
+                      json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    return manifest
+
+
 def _commit_restore(world_arg, j, path):
     broot = backup_root(world_arg)
     ledger_path = os.path.join(broot, LEDGER_NAME)

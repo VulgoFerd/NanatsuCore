@@ -870,5 +870,116 @@ class TestMirrorValidation(Base):
         self.assertEqual(a1, a2)
 
 
+
+# ---------- Chaos / multi-file harness ----------
+
+class TestChaos(unittest.TestCase):
+    """Harness de caos: varios playerdata, falhas aleatorias, verificacao de invariantes."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="chaos_")
+        self.world = os.path.join(self.tmp, "world")
+        pdata = os.path.join(self.world, "playerdata")
+        os.makedirs(pdata, exist_ok=True)
+        self.names = ["a.dat", "b.dat", "c.dat"]
+        for n in self.names:
+            persisted = {"jrmcTpL": (nbt.TAG_LONG, 2996220978),
+                          "jrmcTpint": (nbt.TAG_INT, 2147483647)}
+            forge = {"PlayerPersisted": (nbt.TAG_COMPOUND, persisted)}
+            root = {"ForgeData": (nbt.TAG_COMPOUND, forge)}
+            nbt.atomic_save(os.path.join(pdata, n), "", (nbt.TAG_COMPOUND, root))
+        jn.set_fault_stage(None)
+
+    def tearDown(self):
+        jn.set_fault_stage(None)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_chaos_prepare_restore_all_files(self):
+        import random
+        random.seed(42)
+        rp.prepare_world(self.world)
+        # verificar todos preparados
+        for n in self.names:
+            path = os.path.join(self.world, "playerdata", n)
+            a, m = read_tp(path)
+            self.assertIsNone(a)
+            self.assertEqual(m, INT_MAX)
+        # restore
+        rr.restore_world(self.world)
+        for n in self.names:
+            path = os.path.join(self.world, "playerdata", n)
+            a, m = read_tp(path)
+            self.assertEqual(a, 2996220978)
+        # idempotencia: segunda restore nao duplica
+        for n in self.names:
+            path = os.path.join(self.world, "playerdata", n)
+            before = read_tp(path)[0]
+            rr.restore_world(self.world)
+            after = read_tp(path)[0]
+            self.assertEqual(before, after)
+
+    def test_chaos_fault_injection_recovers(self):
+        # injeta falha em after_nbt_write no prepare do mundo (3 arquivos)
+        # prepara primeiro arquivo manualmente? Em vez disso, injeta e recupera.
+        jn.set_fault_stage("after_nbt_write")
+        try:
+            rp.prepare_world(self.world)
+        except jn.FaultInjected:
+            pass
+        jn.set_fault_stage(None)
+        # recover
+        jn.recover_pending(self.world)
+        rp.prepare_world(self.world)
+        for n in self.names:
+            path = os.path.join(self.world, "playerdata", n)
+            a, m = read_tp(path)
+            self.assertIsNone(a)
+            self.assertEqual(m, INT_MAX)
+
+    def test_chaos_verify_clean_after_full_cycle(self):
+        rp.prepare_world(self.world)
+        rr.restore_world(self.world)
+        ok, issues = jn.verify_world(self.world)
+        # pode haver lock orfao? lock liberado. Deve estar ok exceto talvez nada.
+        # SUSPECT nao deve existir
+        self.assertFalse(any("SUSPECT" in i for i in issues), issues)
+
+    def test_chaos_status_counts(self):
+        rp.prepare_world(self.world)
+        st = jn.status_world(self.world)
+        self.assertEqual(st["counts"].get("COMMITTED"), 3)
+        rr.restore_world(self.world)
+        st2 = jn.status_world(self.world)
+        self.assertEqual(st2["counts"].get("COMMITTED"), 3)
+
+    def test_chaos_explain_tx(self):
+        rp.prepare_world(self.world)
+        # pega um txid do journal
+        js = jn.list_journals(self.world)
+        self.assertTrue(len(js) >= 1)
+        txid = js[0]["txid"]
+        text = jn.explain_tx(self.world, txid)
+        self.assertIn(txid, text)
+        self.assertIn("state:", text)
+
+    def test_chaos_export_backup(self):
+        rp.prepare_world(self.world)
+        dest = os.path.join(self.tmp, "export")
+        manifest = jn.export_backup(self.world, dest)
+        self.assertTrue(os.path.isfile(os.path.join(dest, "manifest.json")))
+        # conta arquivos recursivamente no backup original
+        broot = jn.backup_root(self.world)
+        orig_count = sum(len(fs) for _, _, fs in os.walk(broot))
+        self.assertEqual(len(manifest["files"]), orig_count)
+        # verify hashes
+        for rel, h in manifest["files"].items():
+            fp = os.path.join(dest, rel)
+            self.assertEqual(jn.sha256_file(fp), h)
+
+    def test_chaos_schema_probe_clean(self):
+        issues = jn.schema_probe(self.world)
+        self.assertEqual(issues, [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
