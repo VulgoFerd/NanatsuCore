@@ -273,7 +273,7 @@ mostram no intervalo `01:55–02:05`:
 | Efeito visível na tela / sincronização visual | **APROVADO por evidência de cliente (2026-12-06)** — 14 eventos `arsmagica2:misc.event.mana_shield_block` durante o buff ativo, sem exceção (o AM2 não loga a conjuração) |
 | Tela de status sem crash | **APROVADO (2026-12-06)** — tela aberta em jogo, HUD atualizou os valores a cada compra, sem crash |
 | Compra de atributos 1/10/100/1000 pela GUI e custo = débito | **APROVADO (2026-12-06)** — os quatro modos comprados na GUI; `bigtp-debug.log` registra `ATTR spend mode=0..3` com débito exato e cadeia `before`→`after` contínua (§I.4) |
-| Compra de técnica | **APROVADO (2026-12-06)** — skill `Endurance` concedida e elevada de nível em jogo; `SKILLSYNC` debitou 117.350 TP e o NBT persistiu `jrmcTpL = 2996375378` (§I.4) |
+| Compra de técnica | **APROVADO (2026-12-06)** — níveis comprados pela aba Skills da ficha (tecla `V`), em duas rodadas: 117.350 + 154.400 TP debitados por `SKILLSYNC`, 19 skills em `jrmcSSlts` e playerdata final em `jrmcTpL = 2996220978` (§I.4, §I.5) |
 | HUD com saldo alto (leitura visual) | **APROVADO (2026-12-06)** — saldo alto exibido por extenso; o espelho `jrmcTpint` continua INT e satuável, limitação válida para telas que leiam só ele |
 | Migração de playerdata antiga | **NÃO EXECUTADO** nesta rodada (já validada offline em rodada anterior) |
 | Teste de carga multiplayer | **NÃO APLICÁVEL** (fora de escopo por instrução) |
