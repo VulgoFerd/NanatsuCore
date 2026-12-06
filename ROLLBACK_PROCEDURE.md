@@ -140,6 +140,12 @@ diretórios, não adquire locks e não executa recuperação com escrita. Apenas
 o estado atual e informa o que seria feito. Se houver transação pendente, informa que a
 recuperação precisa ser executada em modo normal.
 
+O dry-run avalia a mesma política de ciclo único da execução normal: após um ciclo
+concluído, informa "REJEITADO — ciclo único já concluído para este mundo. Uma nova
+preparação não é suportada." e retorna sem modificar nada; quando a operação é permitida,
+continua simulando normalmente. O dry-run nunca apresenta a operação como permitida
+quando o ciclo já foi concluído.
+
 ### 3.7 Compatibilidade com ledgers antigos
 
 `load_ledger` migra entradas antigas (sem `state`/`txid`) de forma segura:
@@ -254,7 +260,7 @@ keep  player.dat   ja restaurado em 2026-...
 - `BIGTP_REBUILD/tools/rollback_prepare.py` — passo 4.1.
 - `BIGTP_REBUILD/tools/rollback_restore.py` — passo 4.4.
 - `BIGTP_REBUILD/tools/rollback_verify.py` — auditoria somente leitura.
-- Suíte: `BIGTP_REBUILD/tools/tests/test_rollback.py` (49 testes, arquivos reais em diretório temporário, injeção de falha em 2 etapas do prepare + 2 do restore, dry-run somente leitura com hashes, integridade de backup, ABORTED, alterações legítimas na janela stock, detecção estrutural de SUSPECT, recuperação A/B/C/D).
+- Suíte: `BIGTP_REBUILD/tools/tests/test_rollback.py` (56 testes, arquivos reais em diretório temporário, injeção de falha em 5 etapas do prepare + 4 do restore, dry-run somente leitura com hashes, integridade de backup, ABORTED, alterações legítimas na janela stock, detecção estrutural de SUSPECT, recuperação A/B/C/D, política de ciclo único com dry-run e concorrência).
 - Evidência bruta: `AUDITORIA_DBC/ROLLBACK_TEST_Server/` (servidor de teste, porta 25568).
 
 ## 9. Hashes dos JARs funcionais (inalterados)

@@ -5,16 +5,13 @@ Data: 2026-12-06 · Repositório: `VulgoFerd/NanatsuCore` · Branch: `master`
 ## A. Estado do repositório
 
 - **Commit inicial (base obrigatória):** `dadb789105b834f0a4ed706ebe432fcab9fbe23e`.
+- **HEAD de referência desta rodada:** `fa0395162bd12f94ba3339cceca14222c9adc4cc`.
 - **Commit final:** o commit que contém este arquivo (ver `git log -1 --format=%H`).
 - **Branch:** `master`.
-- **Arquivos alterados (11):** `BIGTP_REBUILD/MANIFEST.md`, `BIGTP_REBUILD/README.md`,
-  `BIGTP_REBUILD/src/main/java/bigtp/core/TpIngress.java`,
-  `BIGTP_REBUILD/tools/rollback_prepare.py`,
-  `BIGTP_REBUILD/tools/tests/test_rollback.py`,
-  `FINAL_RELEASE_REPORT.md`, `HOMOLOGATION_SINGLE_PLAYER.md`,
-  `INSTALLATION_AND_ROLLBACK.md`, `REMAINING_RISKS.md`,
-  `ROLLBACK_SECURITY_AUDIT.md`, `TEST_RESULTS.md`.
-- **Arquivos adicionados (1):** `FINAL_FREEZE_REPORT.md`.
+- **Arquivos alterados nesta rodada (6):** `BIGTP_REBUILD/tools/rollback_prepare.py`,
+  `BIGTP_REBUILD/tools/tests/test_rollback.py`, `INSTALLATION_AND_ROLLBACK.md`,
+  `ROLLBACK_PROCEDURE.md`, `ROLLBACK_SECURITY_AUDIT.md`, `REMAINING_RISKS.md`,
+  `FINAL_FREEZE_REPORT.md`.
 - **Arquivos removidos:** nenhum.
 - **JARs finais / binários:** nenhum alterado (ver §D).
 
@@ -50,13 +47,32 @@ Data: 2026-12-06 · Repositório: `VulgoFerd/NanatsuCore` · Branch: `master`
      modificação em playerdata, ledger, backup e diretório.
    - Arquivos: `BIGTP_REBUILD/tools/tests/test_rollback.py`.
 
-5. **Higiene documental**
+5. **Higiene documental (rodada anterior)**
    - Banners "HISTÓRICO — SUPERADO PELA HOMOLOGAÇÃO FINAL DE 06/12/2026" adicionados a
      `FINAL_RELEASE_REPORT.md`, `TEST_RESULTS.md`, `HOMOLOGATION_SINGLE_PLAYER.md`,
      `BIGTP_REBUILD/README.md`, `BIGTP_REBUILD/MANIFEST.md`.
-   - Contagem da suíte atualizada em `ROLLBACK_SECURITY_AUDIT.md` (51 testes).
    - `REMAINING_RISKS.md` aponta para este relatório.
    - `INSTALLATION_AND_ROLLBACK.md` ganhou §6.1 (limitação formal de ciclo único).
+
+6. **Rodada final (2026-12-06) — correção do dry-run e ciclo único**
+   - Problema: `prepare --dry-run` retornava antes da verificação de ciclo único, podendo
+     indicar que a preparação seria permitida após um ciclo concluído (divergência com o
+     fluxo normal).
+   - Solução: `_cycle_completed(ledger)` (somente leitura) aplicado ao dry-run e ao fluxo
+     normal; pre-check antes de qualquer escrita + revalidação sob lock (concorrência).
+     Mensagem padronizada: "REJEITADO — ciclo único já concluído para este mundo. Uma nova
+     preparação não é suportada." Dry-run não lança exceção e não escreve.
+   - Recuperação de transações interrompidas preservada: a rejeição aplica-se apenas a um
+     ciclo completamente concluído (sem transações pendentes). `restored=True` isolado não
+     bloqueia recuperação legítima (restore parcial).
+   - Arquivos: `BIGTP_REBUILD/tools/rollback_prepare.py`.
+
+7. **Testes adicionados (rodada final)**
+   - `TestSingleCycle` ampliado de 2 para 6 testes: dry-run da primeira preparação permitida;
+     dry-run da segunda rejeitada; rejeição completa (integridade de todos os arquivos,
+     journals, locks, diretórios, temporários); recuperação de prepare interrompido permite
+     nova prepare; recuperação de restore interrompido rejeita nova prepare; rejeição normal.
+   - Arquivos: `BIGTP_REBUILD/tools/tests/test_rollback.py`.
 
 ## C. Rollback
 
@@ -66,7 +82,7 @@ Data: 2026-12-06 · Repositório: `VulgoFerd/NanatsuCore` · Branch: `master`
   recuperação individual) que aumentaria o risco de corrupção do ledger sem benefício operacional
   comprovado.
 - **Suíte Python:** `python -m unittest discover -s BIGTP_REBUILD/tools/tests -p "test_rollback.py"`
-  → **51 testes, 0 falhas, 0 erros, exit 0**, 5.687 s (após a correção).
+  → **56 testes, 0 falhas, 0 erros, exit 0**, 5.756 s (após a correção).
 - **Testes de segurança:** cobertos pela suíte existente — prepare/restore normais, idempotência,
   LONG acima de 2.147.483.647, ganho/gasto, integridade de backup, hash incorreto, ledger
   corrompido, lock existente, tags NBT inválidas, interrupção antes/depois da gravação do NBT,
@@ -111,8 +127,8 @@ Confirmação de integridade: hashes idênticos aos da homologação final de 06
 - **Testes automatizados (Java offline):** 95 casos (suíte `TestRunner`), 0 falhas, com
   `-Xverify:all` (build de 2026-12-06). Grupos: store, migrate, ingress, protocol, log, access,
   guard/patch, cost, round, parity.
-- **Testes automatizados (Python):** 51 casos em `test_rollback.py`, 0 falhas (rollback,
-  integridade, dry-run, recuperação, ciclo único).
+- **Testes automatizados (Python):** 56 casos em `test_rollback.py`, 0 falhas (rollback,
+  integridade, dry-run, recuperação, ciclo único, concorrência).
 - **Testes de integração (bytecode):** `TpVerifier` — JRMCore 55/0, NPCDBC 11/0, DragonBlockC 11/0.
 - **Testes dentro do jogo (cliente/servidor, 1 jogador):** executados em 2026-12-05/06 — boot,
   login, `/jrmctp` ganho/gasto, LONG acima de 2^31, persistência, logout/reconexão/restart,
@@ -145,9 +161,10 @@ Confirmação de integridade: hashes idênticos aos da homologação final de 06
 **APROVADO COM LIMITAÇÕES DOCUMENTADAS**
 
 Justificativa: os JARs finais permanecem byte a byte inalterados (hashes conferem com a
-homologação de 06/12/2026); a suíte Python (51 testes) e a suíte Java (95 casos) passam; o
-dry-run foi validado como somente leitura; a divergência do `TpIngress` foi investigada e é
-exclusivamente documental (corrigida no comentário); a limitação de ciclos do rollback foi
-formalmente documentada e testada; as limitações de multiplayer/carga estão descritas
-honestamente. Não existem bloqueadores conhecidos. As limitações restantes são inerentes ao
-escopo e estão registradas, não ocultadas.
+homologação de 06/12/2026); a suíte Python (56 testes) e a suíte Java (95 casos) passam; o
+dry-run foi validado como somente leitura e consistente com o fluxo normal; a divergência do
+`TpIngress` foi investigada e é exclusivamente documental (corrigida no comentário); a
+limitação de ciclos do rollback foi formalmente documentada e testada, incluindo integridade
+da rejeição e recuperação de transações interrompidas; as limitações de multiplayer/carga
+estão descritas honestamente. Não existem bloqueadores conhecidos. As limitações restantes
+são inerentes ao escopo e estão registradas, não ocultadas.

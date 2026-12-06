@@ -158,21 +158,37 @@ mesmo), mas o par deve ser atualizado junto.
 Esse build **não** tem cabeçalho de protocolo: cliente e servidor precisam ser trocados juntos, e o
 servidor não valida versão.
 
-## 6.1 Limitação formal do rollback: ciclo único por jogador/mundo
+## 6.1 Limitação formal do rollback: ciclo único por instância/cópia do mundo
 
 O utilitário de rollback (BIGTP_REBUILD/tools/rollback_prepare.py /
-rollback_restore.py) suporta formalmente **um único ciclo** `prepare → restore` por
-jogador/mundo. Depois de um ciclo concluído (`restored = true` no ledger), uma segunda
-`prepare` para o mesmo mundo é **rejeitada** com `InconsistentState` (mensagem "ciclo unico:
-... ja foi restaurado em ciclo anterior") **antes** de qualquer escrita: nenhum playerdata,
-ledger, backup ou journal é modificado.
+rollback_restore.py) suporta formalmente **um único ciclo completo** `prepare → restore` por
+**instância/cópia do mundo**. A primeira preparação abrange os playerdata existentes naquele
+mundo; a restauração encerra o ciclo. Não se trata de ciclos independentes por jogador.
+
+Depois de um ciclo concluído (`restored = true` no ledger, sem transações pendentes), uma
+segunda `prepare` para o mesmo mundo é **rejeitada** com `InconsistentState` (mensagem
+"REJEITADO — ciclo único já concluído para este mundo. Uma nova preparação não é suportada.")
+**antes** de qualquer escrita: nenhum playerdata, ledger, backup, journal, lock ou arquivo
+temporário é modificado.
+
+O dry-run (`--dry-run`) avalia a mesma política de ciclo único: após um ciclo concluído, informa
+a rejeição (sem lançar exceção) e retorna sem modificar nada; quando a operação é permitida,
+continua simulando normalmente. O dry-run nunca escreve, recupera, migra, cria diretórios,
+locks, modifica NBT ou altera o ledger.
+
+Recuperação de operações interrompidas não é bloqueada: `recover_pending()` pode concluir
+transações pendentes (inclusive marcando `restored = true`) sem que isso seja considerado uma
+nova preparação. A rejeição aplica-se apenas a um ciclo **completamente concluído** (sem
+transações pendentes/incompletas). A decisão é revalidada sob lock (concorrência).
 
 Essa decisão (Alternativa B) foi tomada por menor risco operacional: suportar múltiplos ciclos
 exigiria TXID independente por transação, backups independentes e recuperação individual,
 aumentando o risco de corrupção do ledger sem benefício operacional comprovado. Para iniciar um
-novo ciclo, restaure o mundo a partir do backup integral e rode o procedimento do zero.
+novo ciclo, restaure o mundo a partir de um backup integral consistente e rode o procedimento do
+zero. Não edite o ledger manualmente, não apague `restored = true`, não gere TXIDs novos sobre
+transações antigas e não sobrescreva backups.
 
-Cobertura: `BIGTP_REBUILD/tools/tests/test_rollback.py` — `TestSingleCycle.test_second_prepare_rejected`.
+Cobertura: `BIGTP_REBUILD/tools/tests/test_rollback.py` — `TestSingleCycle` (6 testes).
 
 ## 7. Resolução de conflitos de mods duplicados
 

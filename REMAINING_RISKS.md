@@ -1,7 +1,13 @@
 # Riscos residuais — NanatsuCore / BigTP
 
-Atualizado em 2026-12-04 (rodada 3). Classificação final e veredito em `FINAL_FREEZE_REPORT.md` (G/H). Só entra aqui risco **não eliminado** ou **não comprovável** no
+Atualizado em 2026-12-06 (rodada final). Classificação final e veredito em `FINAL_FREEZE_REPORT.md` (G/H). Só entra aqui risco **não eliminado** ou **não comprovável** no
 ambiente. Nada sai daqui sem teste e evidência registrados.
+
+Rodada final (2026-12-06): corrigida a inconsistência entre `prepare` e `prepare --dry-run` na
+política de ciclo único; a rejeição de uma segunda preparação concluída ocorre antes de qualquer
+escrita (playerdata, ledger, backups, journals, locks, temporários, diretórios); a recuperação de
+transações interrompidas não é bloqueada indevidamente; revalidação sob lock (concorrência).
+Suíte: 56 testes, OK, exit 0. JARs inalterados.
 
 Regra de leitura: risco "mitigado" significa que o dano foi limitado e registrado, **não** que o
 problema desapareceu.

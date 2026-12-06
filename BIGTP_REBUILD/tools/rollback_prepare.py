@@ -75,6 +75,46 @@ def _ensure_backup(path, backup_path, recorded_original_hash):
     return backup_hash
 
 
+def _cycle_completed(ledger):
+    """Indica se um ciclo completo prepare->restore ja foi concluido para o
+    mundo (algum playerdata com restored=True e nenhum pendente)."""
+    if not ledger or not isinstance(ledger.get("files"), dict):
+        return False
+    files = ledger["files"]
+    if not files:
+        return False
+    has_restored = False
+    has_pending = False
+    for entry in files.values():
+        if not isinstance(entry, dict):
+            has_pending = True
+            continue
+        if entry.get("restored") is True:
+            has_restored = True
+        state = entry.get("state")
+        if state in ("PREPARED", "ABORTED", "SUSPECT"):
+            has_pending = True
+        elif state == "COMMITTED" and not entry.get("restored"):
+            has_pending = True
+        elif state not in ("COMMITTED", None):
+            has_pending = True
+    return has_restored and not has_pending
+
+
+def _first_restored_txid(ledger):
+    for entry in (ledger.get("files") or {}).values():
+        if isinstance(entry, dict) and entry.get("restored") is True:
+            return entry.get("txid")
+    return None
+
+
+def _first_restored_at(ledger):
+    for entry in (ledger.get("files") or {}).values():
+        if isinstance(entry, dict) and entry.get("restored") is True:
+            return entry.get("restored_at")
+    return None
+
+
 def prepare_world(world_arg, dry_run=False):
     data_dir = jn.playerdata_dir(world_arg)
     broot = jn.backup_root(world_arg)
@@ -82,6 +122,11 @@ def prepare_world(world_arg, dry_run=False):
 
     if dry_run:
         ledger = jn.load_ledger(ledger_path) if os.path.isfile(ledger_path) else {"schema_version": jn.SCHEMA_VERSION, "files": {}}
+        # Politica de ciclo unico (mesma da execucao normal): dry-run nao pode
+        # apresentar a operacao como permitida quando o ciclo ja foi concluido.
+        if _cycle_completed(ledger):
+            print("REJEITADO — ciclo unico ja concluido para este mundo. Uma nova preparacao nao e suportada.")
+            return
         pendings = [e for e in (ledger.get("files") or {}).values()
                     if e.get("state") not in ("COMMITTED", None)]
         if pendings:
@@ -110,25 +155,36 @@ def prepare_world(world_arg, dry_run=False):
         print("\n%d arquivo(s) avaliado(s) | nenhum arquivo alterado (dry-run)" % changed)
         return
 
+    # Pre-check somente leitura (sem lock): identifica ciclo concluido antes de
+    # qualquer escrita. Revalidado sob lock abaixo (concorrencia).
+    if os.path.isfile(ledger_path):
+        try:
+            _pre_ledger = jn.load_ledger(ledger_path)
+            if _cycle_completed(_pre_ledger):
+                raise jn.InconsistentState(
+                    "REJEITADO — ciclo unico ja concluido para este mundo. "
+                    "Uma nova preparacao nao e suportada (txid=%s, restaurado_em=%s). "
+                    "Use um backup novo do mundo para iniciar outro ciclo."
+                    % (_first_restored_txid(_pre_ledger), _first_restored_at(_pre_ledger)))
+        except jn.RollbackError:
+            raise
+        except Exception:
+            pass
+
     lock = jn.acquire_lock(world_arg)
     try:
         jn.recover_pending(world_arg)
         jn.migrate_old_ledger(world_arg)
         ledger = jn.load_ledger(ledger_path)
 
-        # Ciclo unico formal (Alternativa B): uma vez concluido um ciclo
-        # prepare+restore para um jogador, um novo prepare e recusado com
-        # mensagem clara, sem modificar playerdata, ledger, backups ou journals.
-        for name in sorted(os.listdir(data_dir)):
-            if not name.endswith(".dat"):
-                continue
-            entry = ledger["files"].get(name, {})
-            if entry.get("restored") is True:
-                raise jn.InconsistentState(
-                    "ciclo unico: %s ja foi restaurado em ciclo anterior "
-                    "(txid=%s, restaurado_em=%s); prepare repetido nao e suportado. "
-                    "Use um backup novo do mundo para iniciar outro ciclo."
-                    % (name, entry.get("txid"), entry.get("restored_at")))
+        # Revalidacao sob lock (concorrencia): outro processo pode ter concluido
+        # um ciclo entre o pre-check e a aquisicao do lock.
+        if _cycle_completed(ledger):
+            raise jn.InconsistentState(
+                "REJEITADO — ciclo unico ja concluido para este mundo. "
+                "Uma nova preparacao nao e suportada (txid=%s, restaurado_em=%s). "
+                "Use um backup novo do mundo para iniciar outro ciclo."
+                % (_first_restored_txid(ledger), _first_restored_at(ledger)))
 
         changed = 0
         for name in sorted(os.listdir(data_dir)):

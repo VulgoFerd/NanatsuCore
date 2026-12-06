@@ -122,17 +122,20 @@ A revisão estática identificou cinco pendências, todas corrigidas e cobertas 
 Suíte: `BIGTP_REBUILD/tools/tests/test_rollback.py`.
 
 ```
-Ran 51 tests in 5.687s
+Ran 56 tests in 5.756s
 OK
 ```
 
-Ciclo único formal: `TestSingleCycle.test_second_prepare_rejected` (2 testes) valida a rejeição
-clara do segundo `prepare` após um ciclo concluído, sem modificar playerdata, ledger, backups ou
-journals.
+Ciclo único formal: `TestSingleCycle` (6 testes) valida a rejeição clara do segundo
+`prepare` após um ciclo concluído (execução normal e dry-run), a integridade de todos os
+arquivos (playerdata, ledger, backups, journals, locks, diretórios, temporários), a
+recuperação de transações interrompidas sem bloqueio indevido e a permissão de prepare
+após recuperação de um ciclo não concluído.
 
-Cobertura total: 48 testes, arquivos reais em diretório temporário, injeção de falha em
+Cobertura total: 56 testes, arquivos reais em diretório temporário, injeção de falha em
 5 etapas do prepare + 4 do restore, além de cenários de alterações legítimas durante a
-janela stock (ganho, gasto, outros campos) e detecção estrutural de SUSPECT.
+janela stock (ganho, gasto, outros campos), detecção estrutural de SUSPECT e política de
+ciclo único com dry-run e concorrência.
 
 ## 6. Cenários de falha simulados
 
@@ -197,7 +200,7 @@ JARs originais (stock) também inalterados:
 
 **APROVADO COM RESSALVAS**
 
-Todos os critérios transacionais foram atendidos e demonstrados por 48 testes automatizados
+Todos os critérios transacionais foram atendidos e demonstrados por 56 testes automatizados
 com arquivos reais e injeção de falha em 5 etapas do prepare + 4 do restore. O falso
 positivo de `SUSPECT` por divergência de hash foi corrigido: a detecção passou a ser
 estrutural, permitindo alterações legítimas do playerdata durante a janela stock sem

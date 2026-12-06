@@ -737,6 +737,28 @@ class TestDryRunReadOnly(unittest.TestCase):
 class TestSingleCycle(Base):
     """Formalizacao da Alternativa B: ciclo unico por jogador/mundo."""
 
+    def test_first_prepare_dry_run_allowed(self):
+        import io
+        import contextlib
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rp.prepare_world(self.world, dry_run=True)
+        out = buf.getvalue()
+        self.assertNotIn("REJEITADO", out)
+        self.assertIn("prep", out.lower())
+
+    def test_second_prepare_dry_run_rejected(self):
+        rp.prepare_world(self.world)
+        rr.restore_world(self.world)
+        import io
+        import contextlib
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rp.prepare_world(self.world, dry_run=True)
+        out = buf.getvalue()
+        self.assertIn("REJEITADO", out)
+        self.assertIn("ciclo", out.lower())
+
     def test_second_prepare_rejected(self):
         rp.prepare_world(self.world)
         rr.restore_world(self.world)
@@ -758,6 +780,68 @@ class TestSingleCycle(Base):
         self.assertEqual(jn.sha256_file(ledger_path), h_ledger)
         self.assertEqual(jn.sha256_file(backup_path), h_backup)
         self.assertEqual(sorted(os.listdir(broot)), files_before)
+
+    def test_second_prepare_rejected_full_integrity(self):
+        rp.prepare_world(self.world)
+        rr.restore_world(self.world)
+        broot = jn.backup_root(self.world)
+        ledger_path = os.path.join(broot, jn.LEDGER_NAME)
+        backup_path = os.path.join(broot, self.name)
+        jdir = jn.journal_dir(self.world)
+
+        def snapshot():
+            h = {}
+            h[self.path] = jn.sha256_file(self.path)
+            h[ledger_path] = jn.sha256_file(ledger_path)
+            h[backup_path] = jn.sha256_file(backup_path)
+            lock = jn.lock_path(self.world)
+            if os.path.isfile(lock):
+                h[lock] = jn.sha256_file(lock)
+            if os.path.isdir(jdir):
+                for fn in sorted(os.listdir(jdir)):
+                    fp = os.path.join(jdir, fn)
+                    if os.path.isfile(fp):
+                        h[fp] = jn.sha256_file(fp)
+            allfiles = []
+            for root, dirs, files in os.walk(broot):
+                for f in files:
+                    allfiles.append(os.path.relpath(os.path.join(root, f), broot))
+            return h, sorted(allfiles)
+
+        h0, files0 = snapshot()
+        with self.assertRaises(jn.InconsistentState):
+            rp.prepare_world(self.world)
+        h1, files1 = snapshot()
+        self.assertEqual(h0, h1)
+        self.assertEqual(files0, files1)
+
+    def test_prepare_after_recovery_of_interrupted_prepare(self):
+        jn.set_fault_stage("after_prepare_ledger")
+        try:
+            rp.prepare_world(self.world)
+        except jn.FaultInjected:
+            pass
+        jn.set_fault_stage(None)
+        jn.recover_pending(self.world)
+        # ciclo nao concluido -> prepare permitido (idempotente)
+        rp.prepare_world(self.world)
+        a, m = read_tp(self.path)
+        self.assertIsNone(a)
+        self.assertEqual(m, INT_MAX)
+
+    def test_prepare_after_recovery_of_interrupted_restore_rejected(self):
+        rp.prepare_world(self.world)
+        jn.set_fault_stage("after_restore_nbt")
+        try:
+            rr.restore_world(self.world)
+        except jn.FaultInjected:
+            pass
+        jn.set_fault_stage(None)
+        jn.recover_pending(self.world)
+        # ciclo concluido -> nova prepare rejeitada
+        with self.assertRaises(jn.InconsistentState) as ctx:
+            rp.prepare_world(self.world)
+        self.assertIn("ciclo", str(ctx.exception).lower())
 
     def test_second_prepare_rejected_dry_run_no_raise(self):
         rp.prepare_world(self.world)
