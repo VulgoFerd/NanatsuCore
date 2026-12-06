@@ -185,10 +185,20 @@ public final class TpVerifier implements Opcodes {
                 find(pacHanC, "handleStats2L", "(JIB[IL" + TpPatcher.PLAYER + ";)V") != null, "method");
 
         ClassNode cmd = node(entries, "JinRyuu/JRMCore/ComJrmctp");
+        MethodNode command = find(cmd, "func_71515_b",
+                "(Lnet/minecraft/command/ICommandSender;[Ljava/lang/String;)V");
         check("ComJrmctp writes through TpAccess",
                 calls(cmd, "func_71515_b", TpPatcher.ACCESS, "gainTracked")
                         && calls(cmd, "func_71515_b", TpPatcher.ACCESS, "spendTracked"),
                 "gainTracked+spendTracked");
+        check("ComJrmctp take guard is present in the final bytecode",
+                TpPatcher.hasTakeGuard(command), "read/LLOAD 6/LCMP/IFGE/GOTO->RETURN");
+        check("ComJrmctp spend passes the parsed long amount (LLOAD 6)",
+                TpPatcher.tracksLongAmount(command, "spendTracked")
+                        && TpPatcher.tracksLongAmount(command, "gainTracked"),
+                "LLOAD 6 into spendTracked/gainTracked");
+        check("ComJrmctp amount is Long.parseLong (local 6), not an int mirror",
+                TpPatcher.hasParsedLongAmount(command, 6), "Long.parseLong -> LSTORE 6");
         check("ComJrmctp messages report the 64-bit amount",
                 calls(cmd, "func_71515_b", TpPatcher.ACCESS, "lastWriteAmount")
                         && calls(cmd, "func_71515_b", TpPatcher.ACCESS, "gainReportBase"),

@@ -11,10 +11,12 @@ aprovado.
 
 ### A.1 Commit
 
-- Fonte desta build: commit `8a4b636` (`test(bigtp): prova que a GUI mostra exatamente o que o
-  handleUpgrade desconta`). Nenhuma alteração de código foi feita nesta rodada; a árvore de trabalho
-  estava limpa no início e continua limpa em código após os testes.
-- Documentação atualizada depois dos testes: ver commit desta rodada.
+- Fonte original desta build: commit `8a4b636` (`test(bigtp): prova que a GUI mostra exatamente o que o
+  handleUpgrade desconta`).
+- Commit que gerou os JARs em `dist/`: **`16ee67d`** (`fix(bigtp): /jrmctp no longer reports
+  success on over-spend; close homologation`).
+- Auditoria corretiva de 2026-12-06: ver `FINAL_TECHNICAL_CLOSURE.md`. O patcher foi endurecido e
+  a build foi refeita do zero; os três JARs saíram **byte a byte idênticos** aos homologados.
 
 ### A.2 Os três JARs efetivamente usados
 
@@ -22,8 +24,8 @@ Recalculados com `sha256sum` em `BIGTP_REBUILD/dist/`, em 2026-12-05:
 
 | Arquivo | SHA-256 | Tamanho |
 |---|---|---|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | `db885a4091a01fa1ba4dcd06b8a5a4c607c7531954d834ec7799a9f84e184892` | 2.564.063 B |
-| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | `4f850a42bcb9305229c3d4329acecad0f12230dcb644151cab57df1540fcf9a2` | 5.142.024 B |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | `db885a4091a01fa1ba4dcd06b8a5a4c607c7531954d834ec7799a9f84e184892` | 2.582.995 B |
+| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | `4f850a42bcb9305229c3d4329acecad0f12230dcb644151cab57df1540fcf9a2` | 5.160.331 B |
 | `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` | 15.177.093 B |
 
 ### A.3 Divergência em relação à lista do enunciado
@@ -38,7 +40,7 @@ Cadeia de hashes dos JARs de TP no repositório (ordem cronológica): `6b1abac6�
 enunciado não pertencem a nenhum elo conhecido.
 
 **Decisão (confirmada pelo usuário nesta sessão):** homologar o build atual em `dist/`, registrando
-o desvio. Os três JARs acima são os que passaram no verificador (51/11/11) e na suíte de 88 casos.
+o desvio. Os três JARs acima são os que passaram no verificador (54/11/11) e na suíte de 94 casos.
 
 ### A.4 Ambiente
 
@@ -150,6 +152,23 @@ Por que não se reproduziu: o personagem não tinha mais pontos não alocados na
 Conclusão: não há caminho de substituição de LONG por valor desatualizado; a aritmética LONG é
 autoritativa e o gasto foi uma operação legítima de compra de atributo.
 
+### C.19 Sessão manual de 2026-12-06 — `/jrmctp` com valores extremos
+
+O responsável relatou que `/jrmctp -900000000000000000` “parou de aparecer no chat e de remover
+TP”, voltando a funcionar com menos zeros. O log do servidor e o `bigtp-debug.log` explicam o
+caso sem perda de saldo:
+
+1. `01:09:49` — `/jrmctp -9000000000000000000` removeu `9e18`: saldo
+   `9223372035916660257 → 223372034460164257`.
+2. Em seguida, `-900000000000000000` (`9e17`) é **maior** que o saldo restante (`2,23e17`). O guard
+   do bytecode salta para o fim do método: sem escrita, sem sincronização e **sem mensagem**.
+3. Com `-90000000000000000` (`9e16`) o valor cabe no saldo e a remoção volta a funcionar.
+4. `-90000000000000000000` (20 zeros) excede `Long.MAX_VALUE`; `Long.parseLong` lança exceção e o
+   servidor registra `Couldn't process command`, sem alterar nada.
+
+**Veredito do item:** comportamento correto do guard (recusa acima do saldo), com UX silenciosa.
+Não é perda de TP nem overflow. A ausência de mensagem continua registrada como melhoria pendente.
+
 ---
 
 ## D. Compatibilidade com Ars Magica 2
@@ -212,7 +231,7 @@ Given Speed (ID 1) * 3 to TestPlayer for 60 seconds
 | Ganho de TP > 2 bi (LONG exato) | **APROVADO** |
 | Gasto de TP > 2 bi (LONG exato) | **APROVADO** |
 | Gasto acima do saldo não gera negativo/overflow | **APROVADO** (valor) |
-| Mensagem de sucesso do `/jrmctp` em gasto acima do saldo | **REPROVADO** (cosmético) |
+| Mensagem de sucesso do `/jrmctp` em gasto acima do saldo | **REPROVADO no build anterior (histórico)**; corrigido em `16ee67d` e reconfirmado em jogo (§C.6, §C.19): sem débito e sem mensagem falsa |
 | Persistência com `save-all` | **APROVADO** |
 | Logout / reconexão / conservação do saldo | **APROVADO** |
 | Restart do servidor e releitura | **APROVADO** |
@@ -221,7 +240,7 @@ Given Speed (ID 1) * 3 to TestPlayer for 60 seconds
 | Aplicação de efeito com jogador conectado, sem erro de pacote | **APROVADO** |
 | Efeito visível na tela / sincronização visual | **NÃO EXECUTADO** |
 | Tela de status sem crash | **NÃO EXECUTADO** |
-| Compra de atributos 1/10/100/1000 pela GUI e custo = débito | **NÃO EXECUTADO** (provado no bytecode: `GuiChargeParityTest` 3 casos ×1000 = 135.499.500.000, verificador 51/51) |
+| Compra de atributos 1/10/100/1000 pela GUI e custo = débito | **NÃO EXECUTADO** (provado no bytecode: `GuiChargeParityTest` 3 casos ×1000 = 135.499.500.000, verificador 54/54) |
 | Compra de técnica | **NÃO EXECUTADO** |
 | HUD (leitura visual e valores altos) | **NÃO EXECUTADO**; componente INT identificado (`jrmcTpint`) |
 | Migração de playerdata antiga | **NÃO EXECUTADO** nesta rodada (já validada offline em rodada anterior) |
@@ -293,7 +312,12 @@ Nenhum outro defeito reproduzível foi encontrado nos três JARs.
   verificador estrutural 51/11/11 PASS; build completo OK.
 - **Risco residual:** o jogador que tentar gastar mais do que tem agora não recebe nenhuma mensagem
   (nem de sucesso nem de erro). Isso é intencional e seguro, mas a UX pode ser melhorada em rodada
-  futura com uma mensagem de "saldo insuficiente".
+  futura com uma mensagem de "saldo insuficiente". Confirmado em jogo na sessão de 2026-12-06
+  (§C.19).
+- **Auditoria de 2026-12-06:** o patcher passou a **falhar explicitamente** se o sítio de gasto não
+  for encontrado, se não houver `RETURN` para o rótulo de fim ou se o guard não estiver presente no
+  bytecode final; `LLOAD 6` é validado como o montante de `Long.parseLong`. Ver
+  `FINAL_TECHNICAL_CLOSURE.md` §3.
 
 ### H.2 Queda de 1.939.110 TP
 

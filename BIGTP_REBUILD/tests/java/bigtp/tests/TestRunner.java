@@ -153,6 +153,16 @@ public final class TestRunner {
                 bigtp.patcher.DeltaGuardTest::rejectsDeltaAddedToItself);
         runner.run("guard: a delta parsed after the sum is rejected",
                 bigtp.patcher.DeltaGuardTest::rejectsDeltaStoredAfterTotal);
+        runner.run("command: guard inserted in the real ComJrmctp bytecode",
+                bigtp.patcher.CommandGuardTest::insertsGuardInTheRealBytecode);
+        runner.run("command: missing take write refuses the patch",
+                bigtp.patcher.CommandGuardTest::refusesWhenTheTakeWriteIsMissing);
+        runner.run("command: missing RETURN refuses the patch",
+                bigtp.patcher.CommandGuardTest::refusesWhenThereIsNoReturn);
+        runner.run("command: amount local not from Long.parseLong refuses the patch",
+                bigtp.patcher.CommandGuardTest::refusesWhenLocalSixIsNotTheParsedAmount);
+        runner.run("command: tracked spend refuses without touching authority or mirror",
+                bigtp.patcher.CommandGuardTest::trackedSpendMatchesTheGuardSemantics);
 
         System.out.println();
         System.out.println("PASSED: " + runner.passed.size());

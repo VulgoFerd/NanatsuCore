@@ -673,49 +673,13 @@ public final class TpPatcher implements Opcodes {
             return;
         }
         log.add("ComJrmctp: confirmation messages report the 64-bit amount");
-        // Guard: skip the spend entirely when the balance is insufficient, so an invalid
-        // operation neither changes the balance nor prints a misleading "success".
-        List<AbstractInsnNode> takeMatch = matchAt(mn.instructions, new String[] {
-            "ALOAD 12", "LDC " + TP, "ILOAD 14",
-            "INVOKEVIRTUAL " + NBT + "." + SET_INT_NBT + "(Ljava/lang/String;I)V"
-        });
-        if (takeMatch != null && !takeMatch.isEmpty()) {
-            AbstractInsnNode anchor = takeMatch.get(0);
-            LabelNode endLabel = new LabelNode();
-            AbstractInsnNode lastRet = null;
-            for (AbstractInsnNode n = mn.instructions.getLast(); n != null; n = n.getPrevious()) {
-                if (n.getOpcode() == RETURN) { lastRet = n; break; }
-            }
-            if (lastRet != null) {
-                mn.instructions.insertBefore(lastRet, endLabel);
-            }
-            InsnList guard = new InsnList();
-            guard.add(new VarInsnNode(ALOAD, 12));
-            guard.add(new MethodInsnNode(INVOKESTATIC, ACCESS, "read",
-                    "(L" + NBT + ";)J", false));
-            guard.add(new VarInsnNode(LLOAD, 6));
-            guard.add(new InsnNode(LCMP));
-            LabelNode proceed = new LabelNode();
-            guard.add(new JumpInsnNode(IFGE, proceed));
-            guard.add(new JumpInsnNode(GOTO, endLabel));
-            guard.add(proceed);
-            mn.instructions.insertBefore(anchor, guard);
-        }
-        // take: new = old - amount, then push the new balance to the client so the HUD
-        // does not wait for the next periodic stats2 packet.
-        int take = replaceSequence(mn, new String[] {
-            "ALOAD 12", "LDC " + TP, "ILOAD 14",
-            "INVOKEVIRTUAL " + NBT + "." + SET_INT_NBT + "(Ljava/lang/String;I)V"
-        }, writeAndSync("spendTracked"));
-        // add: new = old + amount, no legacy 2e9 ceiling, then sync the client HUD.
-        int add = replaceSequence(mn, new String[] {
-            "ALOAD 12", "LDC " + TP, "ILOAD 16",
-            "INVOKEVIRTUAL " + NBT + "." + SET_INT_NBT + "(Ljava/lang/String;I)V"
-        }, writeAndSync("gainTracked"));
-        if (take != 1 || add != 1) {
-            fail("ComJrmctp: expected one take and one add write, got " + take + "/" + add);
+        try {
+            patchCommandWrites(mn);
+        } catch (IllegalStateException ex) {
+            fail("ComJrmctp: " + ex.getMessage());
             return;
         }
+        log.add("ComJrmctp: take guard compares the 64-bit balance with LLOAD 6 before the spend");
         // Update the stale usage text to reflect the 64-bit limit.
         String oldUsage = "Maximum TP is 1 000 000 000";
         String newUsage = "Maximum TP is 9.223.372.036.854.775.807 (Long.MAX_VALUE)";
@@ -745,6 +709,167 @@ public final class TpPatcher implements Opcodes {
         }
         mark(name);
         log.add("patched ComJrmctp: /jrmctp add|take operate on the 64-bit balance + client HUD sync + usage text");
+    }
+
+    /**
+     * Inserts the balance guard and rewrites the take/add writes in the real command method.
+     *
+     * <p>Every precondition is treated as mandatory. A previous version skipped the guard when
+     * the take site was not found, which produced a patched JAR that silently kept the old
+     * success message; this method now refuses to continue instead. The same applies to a
+     * missing return: jumping to a label that was never inserted is invalid bytecode.
+     *
+     * <p>The amount is local 6, the slot filled by {@code Long.parseLong(args[0])}. Both the
+     * guard and the tracked spend read that exact slot; the local is verified here rather than
+     * assumed.
+     *
+     * @throws IllegalStateException when the method is not the expected shape or the guard is
+     *         not present in the result
+     */
+    static void patchCommandWrites(MethodNode mn) {
+        if (!hasParsedLongAmount(mn, 6)) {
+            throw new IllegalStateException("local 6 is not the amount parsed by Long.parseLong");
+        }
+        String[] takeWrite = {
+            "ALOAD 12", "LDC " + TP, "ILOAD 14",
+            "INVOKEVIRTUAL " + NBT + "." + SET_INT_NBT + "(Ljava/lang/String;I)V"
+        };
+        List<AbstractInsnNode> takeMatch = matchAt(mn.instructions, takeWrite);
+        if (takeMatch == null || takeMatch.isEmpty()) {
+            throw new IllegalStateException("take write (ALOAD 12/LDC " + TP
+                    + "/ILOAD 14/setInt) not found; refusing to patch without the guard");
+        }
+        AbstractInsnNode lastRet = lastReturn(mn);
+        if (lastRet == null) {
+            throw new IllegalStateException("no RETURN to anchor the guard's end label");
+        }
+        LabelNode endLabel = new LabelNode();
+        mn.instructions.insertBefore(lastRet, endLabel);
+
+        InsnList guard = new InsnList();
+        guard.add(new VarInsnNode(ALOAD, 12));
+        guard.add(new MethodInsnNode(INVOKESTATIC, ACCESS, "read",
+                "(L" + NBT + ";)J", false));
+        guard.add(new VarInsnNode(LLOAD, 6));
+        guard.add(new InsnNode(LCMP));
+        LabelNode proceed = new LabelNode();
+        guard.add(new JumpInsnNode(IFGE, proceed));
+        guard.add(new JumpInsnNode(GOTO, endLabel));
+        guard.add(proceed);
+        mn.instructions.insertBefore(takeMatch.get(0), guard);
+
+        // take: new = old - amount, then push the new balance to the client so the HUD
+        // does not wait for the next periodic stats2 packet.
+        int take = replaceSequence(mn, takeWrite, writeAndSync("spendTracked"));
+        // add: new = old + amount, no legacy 2e9 ceiling, then sync the client HUD.
+        int add = replaceSequence(mn, new String[] {
+            "ALOAD 12", "LDC " + TP, "ILOAD 16",
+            "INVOKEVIRTUAL " + NBT + "." + SET_INT_NBT + "(Ljava/lang/String;I)V"
+        }, writeAndSync("gainTracked"));
+        if (take != 1 || add != 1) {
+            throw new IllegalStateException("expected one take and one add write, got "
+                    + take + "/" + add);
+        }
+        // Prove the guard survived the rewrite in the instruction list that will be written.
+        if (!hasTakeGuard(mn)) {
+            throw new IllegalStateException("take guard missing from the patched bytecode");
+        }
+        if (!tracksLongAmount(mn, "spendTracked") || !tracksLongAmount(mn, "gainTracked")) {
+            throw new IllegalStateException("tracked write does not receive LLOAD 6");
+        }
+    }
+
+    /** True when {@code var} is stored directly from {@code Long.parseLong}. */
+    static boolean hasParsedLongAmount(MethodNode mn, int var) {
+        for (AbstractInsnNode n = mn.instructions.getFirst(); n != null; n = n.getNext()) {
+            if (n.getOpcode() != LSTORE || ((VarInsnNode) n).var != var) {
+                continue;
+            }
+            AbstractInsnNode prev = previousReal(n);
+            for (int i = 0; i < 4 && prev != null; i++) {
+                if (prev instanceof MethodInsnNode) {
+                    MethodInsnNode m = (MethodInsnNode) prev;
+                    if ("java/lang/Long".equals(m.owner) && "parseLong".equals(m.name)) {
+                        return true;
+                    }
+                }
+                prev = previousReal(prev);
+            }
+        }
+        return false;
+    }
+
+    /** Last {@code RETURN} in the method, or {@code null}. */
+    static AbstractInsnNode lastReturn(MethodNode mn) {
+        for (AbstractInsnNode n = mn.instructions.getLast(); n != null; n = n.getPrevious()) {
+            if (n.getOpcode() == RETURN) {
+                return n;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * True when the patched method contains exactly one take guard:
+     * {@code TpAccess.read(nbt); LLOAD 6; LCMP; IFGE proceed; GOTO end}, with {@code end}
+     * immediately before a {@code RETURN}.
+     */
+    static boolean hasTakeGuard(MethodNode mn) {
+        int guards = 0;
+        for (AbstractInsnNode n = mn.instructions.getFirst(); n != null; n = n.getNext()) {
+            if (!(n instanceof MethodInsnNode)) {
+                continue;
+            }
+            MethodInsnNode m = (MethodInsnNode) n;
+            if (!ACCESS.equals(m.owner) || !"read".equals(m.name)
+                    || !("(L" + NBT + ";)J").equals(m.desc)) {
+                continue;
+            }
+            AbstractInsnNode load = nextReal(n);
+            if (!(load instanceof VarInsnNode) || load.getOpcode() != LLOAD
+                    || ((VarInsnNode) load).var != 6) {
+                continue;
+            }
+            AbstractInsnNode cmp = nextReal(load);
+            if (cmp == null || cmp.getOpcode() != LCMP) {
+                continue;
+            }
+            AbstractInsnNode branch = nextReal(cmp);
+            if (!(branch instanceof JumpInsnNode) || branch.getOpcode() != IFGE) {
+                continue;
+            }
+            AbstractInsnNode skip = nextReal(branch);
+            if (!(skip instanceof JumpInsnNode) || skip.getOpcode() != GOTO) {
+                continue;
+            }
+            AbstractInsnNode afterEnd = ((JumpInsnNode) skip).label.getNext();
+            while (afterEnd != null && afterEnd.getOpcode() < 0) {
+                afterEnd = afterEnd.getNext();
+            }
+            if (afterEnd != null && afterEnd.getOpcode() == RETURN) {
+                guards++;
+            }
+        }
+        return guards == 1;
+    }
+
+    /** True when the tracked write is called with {@code LLOAD 6} (the parsed amount). */
+    static boolean tracksLongAmount(MethodNode mn, String writeOp) {
+        for (AbstractInsnNode n = mn.instructions.getFirst(); n != null; n = n.getNext()) {
+            if (!(n instanceof MethodInsnNode)) {
+                continue;
+            }
+            MethodInsnNode m = (MethodInsnNode) n;
+            if (!ACCESS.equals(m.owner) || !writeOp.equals(m.name)) {
+                continue;
+            }
+            AbstractInsnNode load = previousReal(m);
+            if (load instanceof VarInsnNode && load.getOpcode() == LLOAD
+                    && ((VarInsnNode) load).var == 6) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -787,7 +912,7 @@ public final class TpPatcher implements Opcodes {
      * Stats2 push so the client HUD refreshes immediately instead of waiting for the next
      * periodic stats2 packet. {@code writeOp} is {@code "gainTracked"} or {@code "spendTracked"}.
      */
-    private AbstractInsnNode[] writeAndSync(String writeOp) {
+    private static AbstractInsnNode[] writeAndSync(String writeOp) {
         java.util.List<AbstractInsnNode> out = new java.util.ArrayList<AbstractInsnNode>();
         out.addAll(java.util.Arrays.asList(AsmSpec.emit(
             "ALOAD 12",
@@ -1814,7 +1939,7 @@ public final class TpPatcher implements Opcodes {
     }
 
     /** Replaces the first occurrence of {@code before}; returns the number of replacements. */
-    private int replaceSequence(MethodNode mn, String[] before, AbstractInsnNode[] after) {
+    private static int replaceSequence(MethodNode mn, String[] before, AbstractInsnNode[] after) {
         return replaceSequenceAll(mn, before, after, 1);
     }
 
@@ -1824,7 +1949,8 @@ public final class TpPatcher implements Opcodes {
      * <p>Matching skips labels, line numbers and frames, but those nodes are left in place so
      * that branch targets stay valid.
      */
-    private int replaceSequenceAll(MethodNode mn, String[] before, AbstractInsnNode[] after, int limit) {
+    private static int replaceSequenceAll(MethodNode mn, String[] before, AbstractInsnNode[] after,
+            int limit) {
         int replaced = 0;
         InsnList il = mn.instructions;
         for (int guard = 0; guard < 4096 && replaced < limit; guard++) {

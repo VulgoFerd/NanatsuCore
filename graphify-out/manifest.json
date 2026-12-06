@@ -302,15 +302,15 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/patcher/java/bigtp/patcher/TpPatcher.java": {
-    "mtime": 1796455159.809499,
-    "seen": 1796455324.0669837,
-    "ast_hash": "be427edec5cf1773f7be9945714ef868",
+    "mtime": 1796530685.3398569,
+    "seen": 1796530897.137503,
+    "ast_hash": "0072a421e55002bc72632844b90ac36c",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/patcher/java/bigtp/patcher/TpVerifier.java": {
-    "mtime": 1796441774.2360983,
-    "seen": 1796442117.0806215,
-    "ast_hash": "fa8d74b2493a82db8e862e11db87023a",
+    "mtime": 1796530696.2465298,
+    "seen": 1796530897.1375065,
+    "ast_hash": "d6e88583af8594059f2a88acce763047",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/stubs/java/JinRyuu/JRMCore/JRMCoreH.java": {
@@ -356,9 +356,9 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tests/java/bigtp/tests/TestRunner.java": {
-    "mtime": 1796455168.4526763,
-    "seen": 1796455324.0670295,
-    "ast_hash": "6b5371d734ecdb0a1279b4ed5b40cd44",
+    "mtime": 1796530727.901834,
+    "seen": 1796530897.1376033,
+    "ast_hash": "b557644932088d7962e3ce0b6b768e48",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tests/java/bigtp/tests/TpAccessTests.java": {
@@ -734,9 +734,21 @@
     "semantic_hash": ""
   },
   "FINAL_HOMOLOGATION_REPORT.md": {
-    "mtime": 1796455314.480667,
-    "seen": 1796455324.0671961,
-    "ast_hash": "a1c60be170fa04085cdf83633d7745fa",
+    "mtime": 1796530879.4509077,
+    "seen": 1796530897.1377969,
+    "ast_hash": "74bccb4dda1d05c8d8a25036c61b69fe",
+    "semantic_hash": ""
+  },
+  "BIGTP_REBUILD/tests/java/bigtp/patcher/CommandGuardTest.java": {
+    "mtime": 1796530726.8983662,
+    "seen": 1796530897.1375248,
+    "ast_hash": "ef6459258b3f07e5ddf071cced6a06de",
+    "semantic_hash": ""
+  },
+  "FINAL_TECHNICAL_CLOSURE.md": {
+    "mtime": 1796530860.1060789,
+    "seen": 1796530897.1378052,
+    "ast_hash": "887dbd7fcbb8c2e6efe9adb898eab52a",
     "semantic_hash": ""
   }
 }

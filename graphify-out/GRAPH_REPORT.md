@@ -1,17 +1,17 @@
-# Graph Report - NanatsuCore  (2026-12-05)
+# Graph Report - NanatsuCore  (2026-12-06)
 
 ## Corpus Check
-- 51 files · ~166,875 words
+- 52 files · ~170,208 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 6 file(s) not represented in the graph (top: .jar 5, (none) 1)
 
 ## Summary
-- 830 nodes · 2235 edges · 35 communities (12 shown, 23 thin omitted)
-- Extraction: 91% EXTRACTED · 9% INFERRED · 0% AMBIGUOUS · INFERRED: 192 edges (avg confidence: 0.85)
+- 846 nodes · 2313 edges · 30 communities (13 shown, 17 thin omitted)
+- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 192 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f631f99c`
+- Built from commit: `16ee67d6`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,19 +19,15 @@
 - validate-coverage-ledger.cjs
 - validate-findings.cjs
 - Protocol
-- .flagForSync
+- TpAccess
 - TpVerifier
 - Config
 - .read
-- JRMCoreH
-- org.objectweb.asm.tree.AbstractInsnNode
 - RoundCrashFixTest
 - RoundBytecodeTest
 - TestRunner
-- MessageRewriteTest
 - TpAccess
 - MessageRewriteTest.java
-- .neutraliseWastedClaim
 - TpAccess.java
 - FakeTag
 - MethodCollector
@@ -46,9 +42,9 @@
 - build.sh
 
 ## God Nodes (most connected - your core abstractions)
-1. `TpPatcher` - 74 edges
-2. `TpAccess` - 46 edges
-3. `NBTTagCompound` - 46 edges
+1. `TpPatcher` - 79 edges
+2. `NBTTagCompound` - 48 edges
+3. `TpAccess` - 47 edges
 4. `FakeTag` - 44 edges
 5. `EntityPlayer` - 28 edges
 6. `TpVerifier` - 24 edges
@@ -72,7 +68,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (35 total, 23 thin omitted)
+## Communities (30 total, 17 thin omitted)
 
 ### Community 1 - "validate-coverage-ledger.cjs"
 Cohesion: 0.06
@@ -86,13 +82,13 @@ Nodes (54): canonicalKey(), append(), encode(), codePointLength(), collect(), co
 Cohesion: 0.08
 Nodes (16): Protocol, Status, MISSING_HEADER, OK, TOO_NEW, TOO_OLD, TRUNCATED, ProtocolTests (+8 more)
 
+### Community 4 - "TpAccess"
+Cohesion: 0.13
+Nodes (3): State, TpAccess, TpAccessTests
+
 ### Community 6 - "Config"
 Cohesion: 0.10
 Nodes (6): AttributeCost, Config, AttributeCostTests, Config, Config, GuiChargeParityTest
-
-### Community 19 - "TpAccess"
-Cohesion: 0.20
-Nodes (3): State, TpAccess, EntityPlayer
 
 ### Community 25 - "FakeTag"
 Cohesion: 0.09
@@ -110,6 +106,10 @@ Nodes (3): CompoundTag, Node, PlayerdataMigration
 Cohesion: 0.10
 Nodes (4): BigTpLog, ProtocolException, BigTpLogTests, DisabledLogTest
 
+### Community 65 - "TpPatcher"
+Cohesion: 0.05
+Nodes (6): AsmSpec, RoundTrip, ClassWriter, TpPatcher, CommandGuardTest, MessageRewriteTest
+
 ### Community 67 - ".gainCompat"
 Cohesion: 0.14
 Nodes (5): TpIngress, Verdict, ACCEPT, CAPPED, NOT_POSITIVE
@@ -124,23 +124,23 @@ Nodes (4): McTag, Entity, NBTBase, NBTTagCompound
 
 ## Knowledge Gaps
 - **8 isolated node(s):** `OK`, `TRUNCATED`, `MISSING_HEADER`, `TOO_OLD`, `TOO_NEW` (+3 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 146 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **23 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 144 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **17 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `TpPatcher` connect `TpPatcher` to `TpPatcher.java`, `Fixture`, `TpVerifier`, `org.objectweb.asm.tree.AbstractInsnNode`, `MessageRewriteTest`, `.previousReal`, `MessageRewriteTest.java`, `.neutraliseWastedClaim`?**
-  _High betweenness centrality (0.087) - this node is a cross-community bridge._
+- **Why does `TpPatcher` connect `TpPatcher` to `TpPatcher.java`, `TpVerifier`, `Fixture`, `MessageRewriteTest.java`?**
+  _High betweenness centrality (0.084) - this node is a cross-community bridge._
 - **Are the 31 inferred relationships involving `FakeTag` (e.g. with `.assertParity()` and `.assertLegacyLong()`) actually correct?**
   _`FakeTag` has 31 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `OK`, `TRUNCATED`, `MISSING_HEADER` to the rest of the system?**
   _8 weakly-connected nodes found - possible missing edges._
 - **Should `validate-coverage-ledger.cjs` be split into smaller, more focused modules?**
   _Cohesion score 0.05844155844155844 - nodes in this community are weakly interconnected._
-- **Why does `NBTTagCompound` connect `NBTTagCompound` to `.gainCompat`, `.read`, `JRMCoreH`, `TpAccess`, `TpAccess.java`, `map`?**
-  _High betweenness centrality (0.059) - this node is a cross-community bridge._
+- **Why does `NBTTagCompound` connect `NBTTagCompound` to `.gainCompat`, `TpAccess`, `.read`, `TpAccess`, `MessageRewriteTest.java`, `TpAccess.java`, `map`?**
+  _High betweenness centrality (0.072) - this node is a cross-community bridge._
 - **Should `validate-findings.cjs` be split into smaller, more focused modules?**
   _Cohesion score 0.06349206349206349 - nodes in this community are weakly interconnected._
-- **Why does `Tag` connect `FakeTag` to `NBTTagCompound`, `PlayerdataMigration.java`, `PlayerdataMigration`, `map`?**
-  _High betweenness centrality (0.042) - this node is a cross-community bridge._
+- **Why does `TpAccess` connect `TpAccess` to `.gainCompat`, `Config`, `.read`, `NBTTagCompound`, `TpAccess`, `MessageRewriteTest.java`, `TpAccess.java`?**
+  _High betweenness centrality (0.069) - this node is a cross-community bridge._
