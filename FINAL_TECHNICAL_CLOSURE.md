@@ -202,9 +202,12 @@ válidos; nada foi alterado nesta rodada.
   `BigTP_Test_Server` × `nntdarkmp_am2rt` (nível de magia 99, augmented casting, afinidade FIRE 5.0,
   mana cheia, mesa de inscrição e leitura de etherium), **sem** exceção, `crash-report` ou
   desconexão. O AM2 não registra conjuração individual em log; a evidência é a sessão assistida +
-  esses efeitos observáveis. Rodou com os JARs anteriores ao endurecimento desta rodada
-  (`cb18…`/`bb7f…` não testados em jogo). Detalhe em `FINAL_HOMOLOGATION_REPORT.md` §D.3.1.
-- **Não executado:** repetir a conjuração com os JARs novos e no modpack de 34 mods.
+  esses efeitos observáveis.
+- **Repetido com os JARs finais e o modpack de 34 mods:** buff e projétil no par
+  `DEFINITIVE_PACK34_Server` × `nntdarkmp_testD`, com 14 eventos
+  `arsmagica2:misc.event.mana_shield_block` no cliente e nenhuma exceção dos dois lados
+  (`FINAL_HOMOLOGATION_REPORT.md` §I.4). Os JARs finais `cb18…`/`bb7f…`/`3fdbf8…` estão, portanto,
+  testados em jogo nos dois ambientes.
 
 ---
 
@@ -234,7 +237,8 @@ Cada débito é seguido de `Stats2Compat` com o mesmo saldo e espelho saturado e
 ## 8. Auditoria estática do modpack de 34 mods
 
 Pasta: `nntdarkmp_testD/mods` — 33 JARs + `mods/1.7.10/CodeChickenLib-1.7.10-1.1.3.140.jar`
-= **34 mods**. `check_mods_duplicados.sh` já reportou 16 pastas sem duplicata.
+= **34 mods**. `check_mods_duplicados.sh` reportou 19 pastas sem duplicata na verificação de
+2026-12-06.
 
 Varredura estática de referências:
 
@@ -251,7 +255,8 @@ Riscos conhecidos deste conjunto (já observados em execuções anteriores):
    transformação de rede).
 3. `CustomNPCs` × AM2: disputa pelo id de encantamento 100; o CustomNPCs perde.
 4. O cliente `nntdarkmp_testD` (34) não conecta ao servidor slim de homologação (10): o FML
-   rejeita com “missing mods at SERVER”. É esperado; falta subir um servidor com os 34 JARs.
+   rejeita com “missing mods at SERVER”. É esperado — o teste válido é contra
+   `DEFINITIVE_PACK34_Server` (28 JARs + os 6 client-only isolados), usado em 2026-12-06.
 
 **Executado em runtime em 2026-12-06:** cliente `nntdarkmp_testD` com os 34 JARs carregou
 `42 mods` e conectou; servidor `DEFINITIVE_PACK34_Server` carregou `36 mods` (28 JARs). TP LONG,
@@ -312,7 +317,7 @@ Nenhuma pendência de validação manual permanece aberta.
 # APROVADO DEFINITIVAMENTE PARA PRODUÇÃO
 
 O núcleo de TP `long`, o guard do `/jrmctp`, a persistência, a sincronização e a integração AM2
-estão estáveis, com build reprodutível e 96 testes offline + 77 checagens estruturais aprovadas. A
+estão estáveis, com build reprodutível e 95 testes offline + 77 checagens estruturais aprovadas. A
 recusa por saldo insuficiente informa o motivo ao jogador e foi **vista no chat** em 2026-12-06.
 O caso relatado do `/jrmctp` foi explicado por evidência de log e **não** é perda de TP. Não há
 defeito confirmado em aberto nos três JARs.

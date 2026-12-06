@@ -52,7 +52,7 @@ o desvio. Os três JARs acima são os que passaram no verificador (55/11/11) e n
 | Mods do servidor (10 JARs) | os três revisados, `Ars-Magica-2-Mod-1.7.10.jar` (`be425660…`), `CustomNPCs-1.11.1`, `AnimationAPI-1.7.10`, `+unimixins-all-1.7.10-0.1.17`, scala 2.11.1 (3 JARs) |
 | Cliente | `nntdarkmp_am2rt` (11 JARs: os mesmos 10 + `JBRA-Client-v1.6.52.jar`) |
 | Mundo | cópia de teste; backup pré-teste em `AM2_RUNTIME_Server/world_backup_20261205_homolog` |
-| Checagem de duplicados | `bash BIGTP_REBUILD/tools/check_mods_duplicados.sh` → `OK: 16 pasta(s) mods/ verificada(s), nenhuma duplicata` |
+| Checagem de duplicados | `bash BIGTP_REBUILD/tools/check_mods_duplicados.sh` → `OK: 16 pasta(s) mods/ verificada(s), nenhuma duplicata` (19 pastas na rodada de 2026-12-06, §I.1) |
 
 O mundo principal do usuário e os JARs originais não foram tocados.
 
@@ -112,8 +112,8 @@ não em texto de HUD.
 | C.11 | **restart do servidor** | **APROVADO** | servidor parado com `/stop`, subiu de novo e o NBT foi lido com o mesmo valor da última gravação (`4293029685`); após entrar, 45 s de sessão sem alteração e `/jrmctp 1` → `4293029686` |
 | C.12 | logout depois do restart | **APROVADO** | `4293029686` preservado no `.dat` |
 | C.13 | comando `/jrmctp` | **APROVADO** | uso, ganho, gasto e limite exibidos corretamente (`Maximum TP is 9.223.372.036.854.775.807`) |
-| C.14 | tela de status / atributos 1/10/100/1000 | **NÃO EXECUTADO** | exige abrir a GUI e clicar; o ambiente não recebe entrada sintética (regra do projeto) |
-| C.15 | compra de técnica | **NÃO EXECUTADO** | depende da árvore de técnicas (GUI) |
+| C.14 | tela de status / atributos 1/10/100/1000 | **APROVADO (2026-12-06)** | executada na GUI pelo responsável, com a HUD atualizando e `ATTR spend mode=0..3` debitando exatamente o custo (§I.4) |
+| C.15 | compra de técnica | **APROVADO (2026-12-06)** | compra de níveis pela aba Skills da ficha (tecla `V`): 117.350 + 154.400 TP, `SKILLSYNC` por nível e 19 skills em `jrmcSSlts` (§I.4, §I.5) |
 | C.16 | HUD | **APROVADO (2026-12-06)** | o responsável confirmou a HUD exibindo o saldo alto por extenso em jogo (a HUD lê `curTPLong`). Continua valendo que `jrmcTpint` é INT e satura em 2.147.483.647 — telas que leiam só esse espelho mostram o teto |
 | C.17 | migração de dados antigos | **NÃO EXECUTADO** nesta rodada | já coberta offline (§E) |
 
@@ -163,13 +163,15 @@ caso sem perda de saldo:
 2. Em seguida, `-900000000000000000` (`9e17`) é **maior** que o saldo restante (`2,23e17`). O guard
    do bytecode desvia: sem escrita, sem sincronização e, na build daquela sessão, **sem mensagem**.
    A build desta rodada passou a enviar `TP insuficiente: precisa de …, saldo atual …. Gasto
-   cancelado.` (§H.1) — ainda não vista em tela, apenas testada offline.
+   cancelado.` (§H.1) — e vista no chat pelo jogador em 2026-12-06
+   (`TPREFUSE requested=4000000000 balance=3000000100`, §I.4).
 3. Com `-90000000000000000` (`9e16`) o valor cabe no saldo e a remoção volta a funcionar.
 4. `-90000000000000000000` (20 zeros) excede `Long.MAX_VALUE`; `Long.parseLong` lança exceção e o
    servidor registra `Couldn't process command`, sem alterar nada.
 
 **Veredito do item:** comportamento correto do guard (recusa acima do saldo), com UX silenciosa.
-Não é perda de TP nem overflow. A ausência de mensagem continua registrada como melhoria pendente.
+Não é perda de TP nem overflow. A ausência de mensagem foi corrigida em 2026-12-06 e a recusa passou
+a ser vista em tela (§I.4); não há melhoria pendente neste ponto.
 
 ---
 
@@ -300,11 +302,12 @@ Nenhum outro defeito reproduzível foi encontrado nos três JARs.
 
 ### F.3 Testes não realizados
 
-- Tela de status, compra de atributos nos quatro modos, compra de técnica e qualquer leitura
-  visual: exigem entrada de mouse/teclado ou observação de tela, proibidas nesta sessão. (A HUD foi
-  conferida manualmente pelo responsável em 2026-12-06 — §C.16.)
 - Migração de playerdata real nesta build (coberta offline antes).
-- Modpack completo de 34 mods (o par testado tem 10 JARs no servidor e 11 no cliente).
+- Teste de carga multiplayer (fora de escopo por instrução do projeto).
+
+Tela de status, compras de atributo nos modos 1/10/100/1000, compra de técnica e leitura visual
+saíram desta lista em 2026-12-06: foram executadas na GUI pelo responsável (§I.4, §I.5), assim como
+o modpack de 34 mods em runtime (§I.3).
 
 ### F.4 Riscos residuais
 
@@ -313,12 +316,12 @@ Nenhum outro defeito reproduzível foi encontrado nos três JARs.
    encerramento da sessão, cobrando TP sem confirmação explícita. Se o jogador não espera isso,
    pode parecer perda. Recomenda-se documentar esse comportamento ao usuário final.
 2. Par de mods menor que o modpack final: nada nos três JARs referencia `S1DPacketEntityEffect` nem
-   depende de mods ausentes, mas a combinação completa não foi exercitada.
+   depende de mods ausentes; a combinação completa foi exercitada em 2026-12-06 (§I.3).
 3. O cliente de teste tem um mod a mais (`JBRA-Client`) que o servidor; sem efeito observado.
-4. Compras de atributos nos modos 1/10/100/1000 e compra de técnicas **não foram executadas na GUI**
-   (regra do projeto proíbe entrada sintética). O que existe é prova de bytecode
-   (`GuiChargeParityTest`, 3 casos × 1000 = 135.499.500.000) e o mecanismo de cobrança via
-   `spendAttrUpgrade` → `AttributeCost.total`, exercitado indiretamente pelo probe `-Dbigtp.attrprobe`.
+4. Compras de atributos nos modos 1/10/100/1000 e compra de técnicas foram **executadas na GUI**
+   pelo responsável em 2026-12-06 (§I.4, §I.5), com débito igual ao custo exibido; a prova de
+   bytecode (`GuiChargeParityTest`, 3 casos × 1000 = 135.499.500.000) segue válida como garantia
+   estática.
 5. HUD validada em 2026-12-06 com saldo alto por extenso. O componente INT (`jrmcTpint`) continua
    saturando em 2.147.483.647 e é a fonte do espelho, não da autoridade — só telas que leiam apenas
    esse espelho mostram o teto.
@@ -349,7 +352,7 @@ Nenhum outro defeito reproduzível foi encontrado nos três JARs.
   `TpAccess.notifyInsufficient(sender, valor, saldo)`, que envia ao autor do comando
   `§cTP insuficiente: precisa de <valor>, saldo atual <saldo>. Gasto cancelado.` e registra
   `TPREFUSE requested=… balance=…` no log. O saldo continua intocado. A mensagem foi testada
-  offline (bytecode + `ICommandSender`), **não vista em tela**.
+  offline (bytecode + `ICommandSender`) e **vista em tela** em 2026-12-06 (§I.4).
 - **Auditoria de 2026-12-06:** o patcher falha explicitamente se o sítio de gasto não for
   encontrado, se não houver `RETURN` para o rótulo de fim, se o guard ou o aviso não estiverem no
   bytecode final; `LLOAD 6` é validado como o montante de `Long.parseLong`. Ver
@@ -412,10 +415,10 @@ critério de validação ficou sem execução; as limitações remanescentes sã
   (`bash BIGTP_REBUILD/tools/build.sh`, exit 0).
 - `sha256sum` dos três JARs em `dist/` **antes e depois** da build: `sha256sum -c` → 3/3 `OK`
   (byte a byte idênticos).
-- Suíte offline: **96 linhas PASS / 0 FAIL** (`FAILED: 0`, `-Xverify:all`).
+- Suíte offline: **95 PASS / 0 FAIL** (`PASSED: 95`, `FAILED: 0`, `-Xverify:all`).
 - Verificador: JRMCore **55/0**, npcdbc **11/0**, DragonBlockC **11/0**.
 - `RoundBytecodeTest`: 6 PASS; `DisabledLogTest`: PASS.
-- `check_mods_duplicados.sh`: 17 pastas `mods/` verificadas, nenhuma duplicata.
+- `check_mods_duplicados.sh`: 19 pastas `mods/` verificadas, nenhuma duplicata.
 
 Hash dos artefatos finais (recalculado nesta rodada):
 
@@ -497,7 +500,7 @@ sintética foi injetada.
 |---|---|---|---|
 | 1 | recusa do `/jrmctp` vista no chat | **PASS** | `bigtp-debug.log` 02:40:25.174 → `TPREFUSE requested=4000000000 balance=3000000100`; o jogador confirmou o texto vermelho `TP insuficiente: precisa de 4000000000, saldo atual 3000000100. Gasto cancelado.` e nenhum débito |
 | 2 | compras de atributo 1/10/100/1000 pela GUI | **PASS** | sete `ATTR spend` na cadeia contínua `before`→`after` (tabela abaixo); HUD atualizou os valores a cada compra, sem crash |
-| 3 | compra de skill pela aba **Skills** da ficha (tecla `V`, Data Sheet) | **PASS** | duas rodadas de compra: 02:43:10–02:43:14 (117.350 TP) e 03:09:40–03:10:15 (154.400 TP no total, 122.100 deles no recorte do log) — `SKILLSYNC` a cada nível e `jrmcSSlts` final com 19 skills (§I.5) |
+| 3 | compra de skill pela aba **Skills** da ficha (tecla `V`, Data Sheet) | **PASS** | duas rodadas de compra: 02:43:10–02:43:14 (117.350 TP) e 03:09:40–03:10:15 (154.400 TP no total, 122.400 deles até o último `SKILLSYNC` do log) — `SKILLSYNC` a cada nível e `jrmcSSlts` final com 19 skills (§I.5) |
 | 4 | conjuração AM2 (buff + projétil) | **PASS** | buff ativo com 14 eventos `arsmagica2:misc.event.mana_shield_block` no cliente (02:49:51–02:50:13), `curMana` em regeneração, nenhuma exceção em cliente ou servidor; projétil disparado sem erro observável |
 
 Cadeia de débitos de atributo (`bigtp-debug.log`, campos `mode`/`cost` do `TpAccess.spendAttrUpgrade`):
@@ -540,7 +543,7 @@ confirmar explicitamente a compra pela árvore, não só o level-up. Resultado:
 | ficha abre pela tecla `V` (Data Sheet) e a aba Skills aceita compra | **PASS** | compras registradas em `bigtp-debug.log` de 03:09:40.766 a 03:10:15.329 |
 | custo = débito, em cada nível | **PASS** | 111 eventos `SKILLSYNC` encadeados, débitos de 40/50/60/200/250/300/400/600/800/5.000/25.000 TP conforme o nível; saldo 2.996.375.378 → 2.996.252.978 no recorte |
 | skills efetivamente aprendidas/leveladas | **PASS** | `jrmcSSlts` final = `EN9,FZ9,JP9,DS9,FL9,OC9,KS9,MD9,KK9,GF0,OK9,KP9,KF9,KB9,DF9,KI9,UI2,IT9,GD0` (19 skills) |
-| persistência após shutdown | **PASS** | playerdata gravou `jrmcTpL = 2996220978`: 2.996.375.378 − 2.996.220.978 = **154.400 TP** gastos, sendo 122.100 no recorte do log e 32.300 depois do último `SKILLSYNC` lido |
+| persistência após shutdown | **PASS** | playerdata gravou `jrmcTpL = 2996220978`: 2.996.375.378 − 2.996.220.978 = **154.400 TP** gastos, sendo 122.400 registrados no log (até 2.996.252.978) e 32.000 depois do último `SKILLSYNC` lido |
 | erros / crash | **nenhum** | só `JRMC has blocked an action at ID:10 … for: KS9/MD9/KK9/IT9/KI9/DF9` (registro de acionamento de skill, não exceção) e nenhum crash report novo |
 
 Teclas usadas: `V` abre a ficha (keybind `Data Sheet`, código LWJGL 47); a compra é na aba
@@ -552,8 +555,10 @@ livres e a sessão da 25565 intacta.
 
 Todos os critérios de validação das seções 1–10 foram executados: build reprodutível, suíte e
 verificadores, par AM2 definitivo, modpack de 34 mods em runtime, testes LONG/recusa/espelho/
-reconexão e as quatro pendências manuais. Nenhum teste falhou e nenhum defeito reproduzível
-permanece nos três JARs.
+reconexão e as quatro pendências manuais. Duas ressalvas de escopo, declaradas em §C.17 e §F.3: a
+migração de playerdata antiga não foi repetida nesta build (coberta offline em rodada anterior) e o
+teste de carga multiplayer é fora de escopo por instrução. Nenhum teste falhou e nenhum defeito
+reproduzível permanece nos três JARs.
 
 Limitações que **permanecem por desenho do pacote** e não bloqueiam a produção:
 
