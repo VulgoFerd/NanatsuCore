@@ -210,8 +210,34 @@ Given Speed (ID 1) * 3 to TestPlayer for 60 seconds
 - Nenhum erro de serialização/leitura/escrita de `PotionEffect`/`EntityEffect` no log depois dos
   efeitos; nenhuma desconexão; o cliente continuou sincronizado (seguiu recebendo `save-all` e
   respondendo a comandos do servidor).
-- **Não verificado:** o efeito **aparecer na tela** e magia do AM2 conjurada pela árvore de magia —
-  isso exigiria olhar a tela e clicar.
+- **Não verificado por log:** o efeito **aparecer na tela** — o AM2 não registra efeito recebido no
+  cliente.
+
+### D.3.1 Magias do AM2 conjuradas (2026-12-06, sessão manual)
+
+Sessão manual no par `BigTP_Test_Server` × `nntdarkmp_am2rt`, jogador `VulgoFerd`, mesma build AM2
+(`be425660…`) nos dois lados. O responsável relatou ter conjurado magias do AM2; o que os logs
+mostram no intervalo `01:55–02:05`:
+
+| Hora | Evento | Fonte |
+|---|---|---|
+| 01:55:26 | interação com a mesa de inscrição (`arsmagica2:misc.inscriptiontable.takebook`, som ausente no resource pack) | `nntdarkmp_am2rt/logs/latest.log` |
+| 01:55:55 | `Pairing Successful!` | chat do cliente |
+| 01:56:04–10 | `Detected Light/Neutral/Dark etherium` (Neutral 500 → 4500 → 500) | chat do cliente |
+| 01:58:52 | `/setmagiclevel VulgoFerd 99` | servidor `latest.log:96` |
+| 01:59:18 / 01:59:25 | augmented casting liberado; afinidade `FIRE` 5.0 | chat do cliente |
+| 01:59:40 | `Filling VulgoFerd's mana.` (`/fillmanabar` sem argumento) | servidor `latest.log` |
+| 01:59:31–49 | `/fillmanabar VulgoFerd` com argumento → `ArrayIndexOutOfBoundsException` no comando **do próprio AM2** (`FillManaBarCommand:44`); a forma sem argumento funciona | servidor `latest.log:97–145` |
+
+- **Sem** exceção, `crash-report` ou desconexão no cliente ou no servidor durante e depois das
+  conjurações (`nntdarkmp_am2rt/crash-reports/` só tem arquivos de 2026-12-05;
+  `BigTP_Test_Server/crash-reports/` só até 2026-12-03).
+- O AM2 **não escreve no log** cada conjuração; a evidência de que a magia saiu é a confirmação do
+  responsável somada aos efeitos observáveis acima (mana cheia, nível/afinidade, leitura de
+  etherium) e à ausência de erro de pacote.
+- **Ressalva de build:** essa sessão rodou com os JARs anteriores ao endurecimento de 2026-12-06
+  (JRMCore 2.582.995 B, npcdbc 5.160.331 B). Os JARs novos (`cb182310…` / `bb7f4380…`) ainda não
+  foram testados em jogo com o AM2 (§J).
 
 ### D.4 Problemas
 
@@ -356,6 +382,10 @@ Nenhum outro defeito reproduzível foi encontrado nos três JARs.
   cobrança (`spendAttrUpgrade` → `AttributeCost.total`).
 - Também permanece a limitação do HUD: `jrmcTpint` é INT e satura em 2.147.483.647; o saldo real está
   em `jrmcTpL`, mas interfaces que leiam apenas o espelho mostram o teto.
+- As magias do AM2 foram **conjuradas em jogo** em 2026-12-06 (§D.3.1), sem erro de pacote, crash ou
+  desconexão; o AM2 não loga conjurações, então a prova é a sessão assistida + os efeitos
+  observáveis. O que segue não coberto é a repetição com os JARs novos (`cb18…`/`bb7f…`) e o modpack
+  de 34 mods.
 
 **Próximo passo recomendado:** uma sessão humana curta (5–10 min) abrindo a tela de status e
 comprando 1/10/100/1000 com saldo acima de 2,1 bi, confirmando custo exibido = custo descontado e

@@ -186,7 +186,13 @@ válidos; nada foi alterado nesta rodada.
 - O caminho de sincronização de TP (`Stats2L`, `curTPLong`, protocolo com magic/versão) não foi
   tocado; `TpVerifier` continua aprovando cabeçalho, tamanho e leitura `long` em 11/11 checagens
   do npcdbc e 54/54 no JRMCore.
-- **Não executado:** ver o efeito na tela e conjurar magia pela árvore do AM2.
+- **Executado em 2026-12-06 (sessão manual):** magias do AM2 conjuradas em jogo no par
+  `BigTP_Test_Server` × `nntdarkmp_am2rt` (nível de magia 99, augmented casting, afinidade FIRE 5.0,
+  mana cheia, mesa de inscrição e leitura de etherium), **sem** exceção, `crash-report` ou
+  desconexão. O AM2 não registra conjuração individual em log; a evidência é a sessão assistida +
+  esses efeitos observáveis. Rodou com os JARs anteriores ao endurecimento desta rodada
+  (`cb18…`/`bb7f…` não testados em jogo). Detalhe em `FINAL_HOMOLOGATION_REPORT.md` §D.3.1.
+- **Não executado:** repetir a conjuração com os JARs novos e no modpack de 34 mods.
 
 ---
 
@@ -251,7 +257,8 @@ aberta, sem alteração de código por suspeita.
 
 - HUD visual com saldo acima de 2^31 (o campo `curTPLong` é long; o espelho `jrmcTpint` satura).
 - Compra de técnica pela árvore de técnicas.
-- Efeito do AM2 visível na tela / magia conjurada.
+- ~~Magia do AM2 conjurada~~ — **executada em 2026-12-06** (§6); falta repetir com os JARs novos.
+- Efeito do AM2 visível na tela (o AM2 não loga o efeito recebido; conferência manual).
 - Modpack completo de 34 mods em servidor próprio.
 - Ver na tela a mensagem de “saldo insuficiente” do `/jrmctp` (implementada e testada offline).
 
@@ -281,6 +288,6 @@ quebrado.
 O caso relatado do `/jrmctp` foi explicado por evidência de log e **não** é perda de TP. Não há
 defeito confirmado em aberto nos três JARs.
 
-Permanecem ressalvas explicitamente documentadas: validação visual manual (HUD/técnica/AM2) e
-modpack completo não executado. O aviso de saldo insuficiente está implementado e coberto por
+Permanecem ressalvas explicitamente documentadas: validação visual manual (HUD/técnica/AM2),
+repetição dos testes AM2 com os JARs novos e modpack completo não executado. O aviso de saldo insuficiente está implementado e coberto por
 testes offline; falta apenas vê-lo na tela em uma sessão humana.

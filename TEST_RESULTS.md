@@ -578,5 +578,24 @@ Conclusões:
 Logs preservados localmente em `AUDITORIA_DBC/AM2_RUNTIME_Server/logs/` (pasta ignorada pelo git):
 `fml-server-latest.log` e `client-2026-12-05.log`.
 
+### 10.7 AM2 — magias conjuradas em jogo (2026-12-06)
+
+Sessão manual no par `AUDITORIA_DBC/BigTP_Test_Server` × `nntdarkmp_am2rt`, jogador `VulgoFerd`,
+mesmo AM2 `be425660…` nos dois lados. O responsável conjurou magias do AM2; a linha do tempo abaixo
+é o que os logs registram (o AM2 não loga conjuração individual).
+
+| # | Ação | Resultado | Evidência |
+|---|---|---|---|
+| 1 | mesa de inscrição | **PASS** | `arsmagica2:misc.inscriptiontable.takebook` (01:55:26); som ausente no resource pack, não é erro de código |
+| 2 | pareamento/inscrição | **PASS** | chat `Pairing Successful!` (01:55:55) |
+| 3 | leitura de etherium | **PASS** | chat `Detected Neutral etherium: 500,00` → `4500,00` → `500,00` (01:56:04–10) |
+| 4 | preparação do personagem | **PASS** | `/setmagiclevel 99` (01:58:52), augmented casting (01:59:18), afinidade FIRE 5.0 (01:59:25), mana cheia (01:59:40) |
+| 5 | conjuração | **PASS (confirmado pelo responsável)** | sem exceção/`crash-report`/desconexão no cliente ou servidor no intervalo 01:55–02:05 |
+| 6 | `/fillmanabar <jogador>` com argumento | **FALHA DO AM2** | `ArrayIndexOutOfBoundsException: 1` em `FillManaBarCommand:44`; a forma sem argumento funciona (01:59:40) |
+
+- **Ressalva de build:** a sessão rodou com JRMCore 2.582.995 B / npcdbc 5.160.331 B — anteriores ao
+  endurecimento de 2026-12-06. Os JARs `cb182310…`/`bb7f4380…` não foram testados em jogo com AM2.
+- Nenhum `crash-report` novo: cliente só tem arquivos de 2026-12-05; servidor, até 2026-12-03.
+
 ---
 (atualizado 2026-12-05)
