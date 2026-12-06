@@ -525,7 +525,7 @@ Observações não bloqueantes desta sessão:
 
 - O `setCompat(jrmcTpint)` continua regravando o espelho saturado em 2.147.483.647 a cada ~1 s com
   `before=0`, sobre um composto que não é o `pres` do jogador. Nenhum `ATTR spend`/`SKILLSYNC` foi
-  afetado — confirma a leitura do §7 do fechamento técnico (cópia própria do npcdbc/GUI).
+  afetado — confirma a leitura do §8 do fechamento técnico (cópia própria do npcdbc/GUI).
 - `arsmagica2:misc.event.mana_shield_block` sai como `Unable to play unknown soundEvent` no cliente:
   evento de som do AM2 não registrado no 1.7.10. É aviso de áudio, não afeta o efeito (que seguiu
   ativo por mais de 20 s) e não gera exceção.

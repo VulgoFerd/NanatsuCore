@@ -266,12 +266,13 @@ ambiente, e o AM2 transformou `S1DPacketEntityEffect`. Seis JARs client-only (`F
 isolados do servidor com crash report de proxy/preInit documentado — limitação do pacote, não dos
 três JARs. Detalhe em `FINAL_HOMOLOGATION_REPORT.md` §I.3.
 
-Observação de log (não conclusiva): durante a sessão manual apareceram gravações
+Observação de log (explicada em 2026-12-06): durante a sessão manual apareceram gravações
 `setCompat(jrmcTpint) newValue=2147483647 before=0` a cada ~1 s. O `before=0` prova que o
 composto gravado **não** é o `pres` do jogador (cujo saldo era `1,3e17`); é consistente com uma
 cópia própria do npcdbc/GUI sendo regravada. Não houve alteração do saldo autoritativo nos
-`ATTR spend`/`Stats2Compat` do mesmo intervalo. Fica registrado como ponto a confirmar com a GUI
-aberta, sem alteração de código por suspeita.
+`ATTR spend`/`Stats2Compat` do mesmo intervalo. O ponto foi confirmado com a GUI aberta nas sessões
+de atributo e de skill: o padrão se repetiu idêntico (`before=0`, espelho em 2.147.483.647) e nenhum
+`ATTR spend`/`SKILLSYNC` foi afetado. É cópia própria do npcdbc/GUI, sem alteração de código.
 
 ---
 
