@@ -13,10 +13,10 @@ aprovado.
 
 - Fonte original desta build: commit `8a4b636` (`test(bigtp): prova que a GUI mostra exatamente o que o
   handleUpgrade desconta`).
-- Commit que gerou os JARs em `dist/`: **`16ee67d`** (`fix(bigtp): /jrmctp no longer reports
-  success on over-spend; close homologation`).
-- Auditoria corretiva de 2026-12-06: ver `FINAL_TECHNICAL_CLOSURE.md`. O patcher foi endurecido e
-  a build foi refeita do zero; os três JARs saíram **byte a byte idênticos** aos homologados.
+- Commit-base dos JARs homologados até 2026-12-05: **`16ee67d`** (`fix(bigtp): /jrmctp no longer
+  reports success on over-spend; close homologation`).
+- Auditoria corretiva de 2026-12-06: ver `FINAL_TECHNICAL_CLOSURE.md`. O patcher foi endurecido e,
+  em seguida, recebeu o aviso de saldo insuficiente; os JARs foram regerados nesta rodada.
 
 ### A.2 Os três JARs efetivamente usados
 
@@ -24,8 +24,8 @@ Recalculados com `sha256sum` em `BIGTP_REBUILD/dist/`, em 2026-12-05:
 
 | Arquivo | SHA-256 | Tamanho |
 |---|---|---|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | `db885a4091a01fa1ba4dcd06b8a5a4c607c7531954d834ec7799a9f84e184892` | 2.582.995 B |
-| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | `4f850a42bcb9305229c3d4329acecad0f12230dcb644151cab57df1540fcf9a2` | 5.160.331 B |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | `cb1823108d8664a476a51931141760f2ad6ed53d3f5118a40afca69f0d48d5e3` | 2.583.343 B |
+| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | `bb7f4380574675073ccc73d80668ad4b82ff3e52cc250bdedb1526a94c0e31db` | 5.160.642 B |
 | `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` | 15.177.093 B |
 
 ### A.3 Divergência em relação à lista do enunciado
@@ -40,7 +40,7 @@ Cadeia de hashes dos JARs de TP no repositório (ordem cronológica): `6b1abac6�
 enunciado não pertencem a nenhum elo conhecido.
 
 **Decisão (confirmada pelo usuário nesta sessão):** homologar o build atual em `dist/`, registrando
-o desvio. Os três JARs acima são os que passaram no verificador (54/11/11) e na suíte de 94 casos.
+o desvio. Os três JARs acima são os que passaram no verificador (55/11/11) e na suíte de 95 casos.
 
 ### A.4 Ambiente
 
@@ -104,7 +104,7 @@ não em texto de HUD.
 | C.3 | gasto | **APROVADO** | `/jrmctp -250 TestPlayer` → `TP take away 250 success TestPlayer` |
 | C.4 | ganho acima de 2 bi | **APROVADO** | dois `/jrmctp 2147483647` + os 750 anteriores → `jrmcTpL = 4294968044` (exato: 750 + 2×2147483647) |
 | C.5 | gasto acima de 2 bi | **APROVADO** | `/jrmctp -3000000000` → `TP take away 3000000000 success`; `jrmcTpL` caiu de 4.294.968.044 para 1.294.968.044 (aritmética LONG, sem wrap) |
-| C.6 | gasto maior que o saldo | **APROVADO (corrigido)** | `/jrmctp -5000000000` com 1.294.968.044 em conta: guard no bytecode salta para o fim do método; saldo **inalterado**; nenhuma mensagem de sucesso. Defeito original documentado em §H.1 |
+| C.6 | gasto maior que o saldo | **APROVADO (corrigido)** | `/jrmctp -5000000000` com 1.294.968.044 em conta: guard no bytecode desvia antes da escrita; saldo **inalterado**; nenhuma mensagem de sucesso. A partir de 2026-12-06 o ramo também envia `TP insuficiente: precisa de …, saldo atual …. Gasto cancelado.` (§C.19, §H.1) |
 | C.7 | espelho INT | **limitação confirmada** | `jrmcTpint = 2147483647` (satura) enquanto `jrmcTpL` guarda o valor real |
 | C.8 | persistência com `save-all` | **APROVADO** | `jrmcTpL` no `.dat` = valor exato da sessão |
 | C.9 | logout | **APROVADO** | após desconectar, `jrmcTpL = 4294968794` no `.dat` |
@@ -161,7 +161,9 @@ caso sem perda de saldo:
 1. `01:09:49` — `/jrmctp -9000000000000000000` removeu `9e18`: saldo
    `9223372035916660257 → 223372034460164257`.
 2. Em seguida, `-900000000000000000` (`9e17`) é **maior** que o saldo restante (`2,23e17`). O guard
-   do bytecode salta para o fim do método: sem escrita, sem sincronização e **sem mensagem**.
+   do bytecode desvia: sem escrita, sem sincronização e, na build daquela sessão, **sem mensagem**.
+   A build desta rodada passou a enviar `TP insuficiente: precisa de …, saldo atual …. Gasto
+   cancelado.` (§H.1) — ainda não vista em tela, apenas testada offline.
 3. Com `-90000000000000000` (`9e16`) o valor cabe no saldo e a remoção volta a funcionar.
 4. `-90000000000000000000` (20 zeros) excede `Long.MAX_VALUE`; `Long.parseLong` lança exceção e o
    servidor registra `Couldn't process command`, sem alterar nada.
@@ -232,6 +234,7 @@ Given Speed (ID 1) * 3 to TestPlayer for 60 seconds
 | Gasto de TP > 2 bi (LONG exato) | **APROVADO** |
 | Gasto acima do saldo não gera negativo/overflow | **APROVADO** (valor) |
 | Mensagem de sucesso do `/jrmctp` em gasto acima do saldo | **REPROVADO no build anterior (histórico)**; corrigido em `16ee67d` e reconfirmado em jogo (§C.6, §C.19): sem débito e sem mensagem falsa |
+| Aviso de saldo insuficiente no `/jrmctp` | **APROVADO offline** (mensagem enviada ao `ICommandSender`, 1 teste de bytecode + 1 de runtime); **não visto em tela** |
 | Persistência com `save-all` | **APROVADO** |
 | Logout / reconexão / conservação do saldo | **APROVADO** |
 | Restart do servidor e releitura | **APROVADO** |
@@ -240,7 +243,7 @@ Given Speed (ID 1) * 3 to TestPlayer for 60 seconds
 | Aplicação de efeito com jogador conectado, sem erro de pacote | **APROVADO** |
 | Efeito visível na tela / sincronização visual | **NÃO EXECUTADO** |
 | Tela de status sem crash | **NÃO EXECUTADO** |
-| Compra de atributos 1/10/100/1000 pela GUI e custo = débito | **NÃO EXECUTADO** (provado no bytecode: `GuiChargeParityTest` 3 casos ×1000 = 135.499.500.000, verificador 54/54) |
+| Compra de atributos 1/10/100/1000 pela GUI e custo = débito | **NÃO EXECUTADO** (provado no bytecode: `GuiChargeParityTest` 3 casos ×1000 = 135.499.500.000, verificador 55/55) |
 | Compra de técnica | **NÃO EXECUTADO** |
 | HUD (leitura visual e valores altos) | **NÃO EXECUTADO**; componente INT identificado (`jrmcTpint`) |
 | Migração de playerdata antiga | **NÃO EXECUTADO** nesta rodada (já validada offline em rodada anterior) |
@@ -304,18 +307,21 @@ Nenhum outro defeito reproduzível foi encontrado nos três JARs.
   - `TpAccess.spendTracked` agora é no-op quando `delta > saldo` (ou `delta <= 0`), registrando
     `lastWriteAmount = 0` e sem alterar o NBT.
   - O patcher injeta um guard no bytecode de `ComJrmctp.func_71515_b`: antes da escrita de gasto,
-    compara `TpAccess.read(nbt)` com o montante; se insuficiente, salta para o fim do método
-    (sem escrita, sem sincronização, sem mensagem de sucesso).
+    compara `TpAccess.read(nbt)` com o montante; se insuficiente, desvia antes da escrita
+    (sem alterar o saldo e sem mensagem falsa de sucesso).
 - **Arquivos alterados:** `BIGTP_REBUILD/src/main/java/bigtp/core/TpAccess.java`,
   `BIGTP_REBUILD/src/patcher/java/bigtp/patcher/TpPatcher.java`.
-- **Testes:** teste unitário `access: spendTracked refuses over-spend` (91 testes, 0 falhas);
-  verificador estrutural 51/11/11 PASS; build completo OK.
-- **Risco residual:** o jogador que tentar gastar mais do que tem agora não recebe nenhuma mensagem
-  (nem de sucesso nem de erro). Isso é intencional e seguro, mas a UX pode ser melhorada em rodada
-  futura com uma mensagem de "saldo insuficiente". Confirmado em jogo na sessão de 2026-12-06
-  (§C.19).
-- **Auditoria de 2026-12-06:** o patcher passou a **falhar explicitamente** se o sítio de gasto não
-  for encontrado, se não houver `RETURN` para o rótulo de fim ou se o guard não estiver presente no
+- **Testes (build de 2026-12-06):** suíte offline 95/0; verificador estrutural 55/11/11 PASS;
+  build completo OK. O caso específico é coberto por `access: spendTracked refuses over-spend`,
+  `command: tracked spend refuses without touching authority or mirror` e
+  `command: insufficient-balance message is clear and sent`.
+- **UX (resolvido em 2026-12-06):** o ramo de recusa agora chama
+  `TpAccess.notifyInsufficient(sender, valor, saldo)`, que envia ao autor do comando
+  `§cTP insuficiente: precisa de <valor>, saldo atual <saldo>. Gasto cancelado.` e registra
+  `TPREFUSE requested=… balance=…` no log. O saldo continua intocado. A mensagem foi testada
+  offline (bytecode + `ICommandSender`), **não vista em tela**.
+- **Auditoria de 2026-12-06:** o patcher falha explicitamente se o sítio de gasto não for
+  encontrado, se não houver `RETURN` para o rótulo de fim, se o guard ou o aviso não estiverem no
   bytecode final; `LLOAD 6` é validado como o montante de `Long.parseLong`. Ver
   `FINAL_TECHNICAL_CLOSURE.md` §3.
 

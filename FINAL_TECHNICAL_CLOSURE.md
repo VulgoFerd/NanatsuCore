@@ -11,15 +11,20 @@ executado e medido** nesta rodada. Onde não houve execução, isso é dito expl
 
 - **Commit-base analisado:** `16ee67d` (`fix(bigtp): /jrmctp no longer reports success on
   over-spend; close homologation`). É o commit que gerou os três JARs em `BIGTP_REBUILD/dist/`.
-- **Alterações desta rodada (não commitadas no momento da escrita deste documento):**
+- **Alterações desta rodada:**
   - `BIGTP_REBUILD/src/patcher/java/bigtp/patcher/TpPatcher.java`
   - `BIGTP_REBUILD/src/patcher/java/bigtp/patcher/TpVerifier.java`
+  - `BIGTP_REBUILD/src/main/java/bigtp/core/TpAccess.java` (aviso de saldo insuficiente)
+  - `BIGTP_REBUILD/src/stubs/java/net/minecraft/command/ICommandSender.java` (novo)
+  - `BIGTP_REBUILD/src/stubs/java/net/minecraft/util/IChatComponent.java` (novo)
+  - `BIGTP_REBUILD/src/stubs/java/net/minecraft/util/ChatComponentText.java` (novo)
   - `BIGTP_REBUILD/tests/java/bigtp/tests/TestRunner.java`
   - `BIGTP_REBUILD/tests/java/bigtp/patcher/CommandGuardTest.java` (novo)
   - `FINAL_HOMOLOGATION_REPORT.md`
   - `FINAL_TECHNICAL_CLOSURE.md` (este arquivo)
-- Nenhum outro arquivo de código foi alterado. Os JARs em `dist/` **não** foram substituídos:
-  a build reproduziu exatamente os três hashes já homologados (ver §4).
+- Os três JARs em `dist/` foram regerados: o endurecimento do guard não mudou o bytecode, mas o
+  aviso de saldo insuficiente mudou `TpAccess` (e, por ele estar embarcado também no npcdbc, o hash
+  desse JAR). Ver §5.
 
 ---
 
@@ -50,9 +55,12 @@ Conclusão: **não houve perda de TP nem corrupção de saldo.**
    lança `NumberFormatException`, o Minecraft registra `Couldn't process command` e nada muda.
 
 Portanto o comportamento observado é o **guard de saldo insuficiente funcionando**, não um
-defeito de aritmética. O defeito real é de **experiência**: a recusa é silenciosa. Isso já estava
-registrado como risco residual em `FINAL_HOMOLOGATION_REPORT.md` §H.1 e permanece como melhoria
-de UX pendente (mensagem “saldo insuficiente”), fora do escopo desta auditoria corretiva.
+defeito de aritmética. O defeito real era de **experiência**: a recusa era silenciosa.
+
+**Corrigido nesta rodada:** o ramo de recusa do guard agora chama
+`TpAccess.notifyInsufficient(sender, requested, balance)`, que envia ao autor do comando
+`§cTP insuficiente: precisa de <valor>, saldo atual <saldo>. Gasto cancelado.` e registra
+`TPREFUSE requested=… balance=…` no `bigtp-debug.log`. O saldo continua intocado.
 
 ---
 
@@ -78,10 +86,12 @@ No bloco de guarda de `patchCommand`:
 2. exige o sítio exato `ALOAD 12 / LDC "jrmcTpint" / ILOAD 14 / setInt`; se não existir,
    **lança `IllegalStateException`** e o patch falha;
 3. exige um `RETURN` para ancorar o rótulo de fim; sem ele, falha;
-4. insere o guard `TpAccess.read(nbt) ; LLOAD 6 ; LCMP ; IFGE proceed ; GOTO end`;
+4. insere o guard `TpAccess.read(nbt) ; LLOAD 6 ; LCMP ; IFGE proceed`; no ramo de recusa chama
+   `notifyInsufficient(sender, LLOAD 6, read(nbt))` e só então salta para o fim;
 5. troca o gasto por `spendTracked(nbt, LLOAD 6)` e o ganho por `gainTracked(nbt, LLOAD 6)`;
-6. reexamina a lista final e falha se o guard não estiver presente (`hasTakeGuard`) ou se as
-   escritas não receberem `LLOAD 6` (`tracksLongAmount`).
+6. reexamina a lista final e falha se o guard não estiver presente (`hasTakeGuard`), se o aviso
+   não estiver no ramo de recusa (`hasInsufficientNotice`) ou se as escritas não receberem
+   `LLOAD 6` (`tracksLongAmount`).
 
 `TpVerifier` passou a checar no **JAR final**:
 
@@ -98,11 +108,16 @@ Desmontagem de `ComJrmctp.func_71515_b` no JAR homologado:
 674: invokestatic bigtp/core/TpAccess.read:(Lnet/minecraft/nbt/NBTTagCompound;)J
 677: lload 6
 679: lcmp
-680: ifge 686
-683: goto 915          // saldo insuficiente: fim do método
-686: aload 12
-688: lload 6
-690: invokestatic bigtp/core/TpAccess.spendTracked:(...;J)V
+680: ifge 700          // saldo suficiente: segue para o gasto
+683: aload 1           // sender do comando
+685: lload 6           // valor pedido
+687: aload 12
+689: invokestatic bigtp/core/TpAccess.read:(...;)J   // saldo atual
+693: invokestatic bigtp/core/TpAccess.notifyInsufficient:(...;JJ)V
+697: goto 915          // fim do método, sem gravar
+700: aload 12
+702: lload 6
+704: invokestatic bigtp/core/TpAccess.spendTracked:(...;J)V
 ...
 915: (RETURN)
 ```
@@ -119,10 +134,10 @@ Comando: `bash BIGTP_REBUILD/tools/build.sh` (exit 0).
 | Etapa | Resultado |
 |---|---|
 | Compilação Java 8 (stubs, runtime, patcher, testes, ferramentas) | OK |
-| Suíte offline (`TestRunner`, `-Xverify:all`) | **94 PASS / 0 FAIL** |
-| Novos testes do guard (bytecode real) | 5 PASS |
+| Suíte offline (`TestRunner`, `-Xverify:all`) | **95 PASS / 0 FAIL** |
+| Novos testes do guard (bytecode real) | 6 PASS |
 | Patcher nos três JARs | OK |
-| `TpVerifier` JRMCore | **54 PASS / 0 FAIL** |
+| `TpVerifier` JRMCore | **55 PASS / 0 FAIL** |
 | `TpVerifier` npcdbc | **11 PASS / 0 FAIL** |
 | `TpVerifier` DragonBlockC | **11 PASS / 0 FAIL** |
 | `RoundBytecodeTest` | 6 PASS |
@@ -134,7 +149,9 @@ Novos testes em `CommandGuardTest`:
 3. patch recusado quando não há `RETURN`;
 4. patch recusado quando o local 6 não vem de `Long.parseLong`;
 5. gasto rastreado: saldo insuficiente não altera autoridade **nem espelho** e reporta 0;
-   saldo suficiente debita o valor exato.
+   saldo suficiente debita o valor exato;
+6. aviso de recusa: a mensagem contém o valor pedido, o saldo e “cancelado”, e chega ao
+   `ICommandSender` (teste com sender real do stub).
 
 ---
 
@@ -146,9 +163,9 @@ foi **byte a byte idêntico** aos arquivos já commitados (`diff` dos `sha256sum
 
 | Artefato | SHA-256 recalculado | Bytes | Commit que introduziu o artefato |
 |---|---|---:|---|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | `db885a4091a01fa1ba4dcd06b8a5a4c607c7531954d834ec7799a9f84e184892` | 2.582.995 | `16ee67d` |
-| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | `4f850a42bcb9305229c3d4329acecad0f12230dcb644151cab57df1540fcf9a2` | 5.160.331 | `16ee67d` |
-| `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` | 15.177.093 | `d2c3a23` (última mudança do arquivo; conteúdo reproduzido agora) |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | `cb1823108d8664a476a51931141760f2ad6ed53d3f5118a40afca69f0d48d5e3` | 2.583.343 | esta rodada |
+| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | `bb7f4380574675073ccc73d80668ad4b82ff3e52cc250bdedb1526a94c0e31db` | 5.160.642 | esta rodada (só o `TpAccess` embarcado mudou) |
+| `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` | 15.177.093 | inalterado |
 
 Entradas: os hashes de `originals/` conferem com os baselines do `build.sh`
 (`0614265D…`, `1711C81F…`, `BE8C849A…`). O patcher recusa qualquer entrada diferente.
@@ -236,7 +253,7 @@ aberta, sem alteração de código por suspeita.
 - Compra de técnica pela árvore de técnicas.
 - Efeito do AM2 visível na tela / magia conjurada.
 - Modpack completo de 34 mods em servidor próprio.
-- Mensagem de “saldo insuficiente” no `/jrmctp` (melhoria de UX; hoje a recusa é silenciosa).
+- Ver na tela a mensagem de “saldo insuficiente” do `/jrmctp` (implementada e testada offline).
 
 O responsável já executou, nesta sessão, as compras de atributos 1/10/100/1000 e as compras de
 skill/level-up; os débitos de atributo estão comprovados no log (§7). A conferência visual do HUD
@@ -246,11 +263,10 @@ e da técnica continua sendo manual.
 
 ## 10. Riscos ainda existentes
 
-1. Recusa silenciosa do `/jrmctp` quando o valor excede o saldo (comportamento seguro, UX ruim).
-2. `jrmcTpint` é `int` e satura em 2.147.483.647; telas que leiam só o espelho mostram o teto.
-3. Modpack de 34 mods sem homologação em runtime.
-4. Conflitos de mixin/encantamento do fixture (npcdbc/unimixins, CustomNPCs/AM2).
-5. Procedência histórica dos JARs originais não comprovada (apenas integridade e reprodutibilidade).
+1. `jrmcTpint` é `int` e satura em 2.147.483.647; telas que leiam só o espelho mostram o teto.
+2. Modpack de 34 mods sem homologação em runtime.
+3. Conflitos de mixin/encantamento do fixture (npcdbc/unimixins, CustomNPCs/AM2).
+4. Procedência histórica dos JARs originais não comprovada (apenas integridade e reprodutibilidade).
 
 ---
 
@@ -259,9 +275,12 @@ e da técnica continua sendo manual.
 # APROVADO COM RESSALVAS
 
 O núcleo de TP `long`, o guard do `/jrmctp`, a persistência, a sincronização e a integração AM2
-estão estáveis, com build reprodutível e 94 testes offline + 76 checagens estruturais aprovadas.
+estão estáveis, com build reprodutível e 95 testes offline + 77 checagens estruturais aprovadas. A
+recusa por saldo insuficiente agora informa o motivo ao jogador, em vez de parecer um comando
+quebrado.
 O caso relatado do `/jrmctp` foi explicado por evidência de log e **não** é perda de TP. Não há
 defeito confirmado em aberto nos três JARs.
 
-Permanecem ressalvas explicitamente documentadas: validação visual manual (HUD/técnica/AM2),
-modpack completo não executado e a recusa silenciosa do comando acima do saldo.
+Permanecem ressalvas explicitamente documentadas: validação visual manual (HUD/técnica/AM2) e
+modpack completo não executado. O aviso de saldo insuficiente está implementado e coberto por
+testes offline; falta apenas vê-lo na tela em uma sessão humana.

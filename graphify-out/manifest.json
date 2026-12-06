@@ -278,9 +278,9 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/main/java/bigtp/core/TpAccess.java": {
-    "mtime": 1796455144.9447937,
-    "seen": 1796455324.0669708,
-    "ast_hash": "639217355da059d776ba890ce9797f96",
+    "mtime": 1796531063.6579478,
+    "seen": 1796531230.0376592,
+    "ast_hash": "3f312bbda0409fb9859680307440f403",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/main/java/bigtp/core/TpStore.java": {
@@ -302,15 +302,15 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/patcher/java/bigtp/patcher/TpPatcher.java": {
-    "mtime": 1796530685.3398569,
-    "seen": 1796530897.137503,
-    "ast_hash": "0072a421e55002bc72632844b90ac36c",
+    "mtime": 1796531091.4301617,
+    "seen": 1796531230.0376747,
+    "ast_hash": "7babdabba961af247b2e9f5d11d00fe1",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/patcher/java/bigtp/patcher/TpVerifier.java": {
-    "mtime": 1796530696.2465298,
-    "seen": 1796530897.1375065,
-    "ast_hash": "d6e88583af8594059f2a88acce763047",
+    "mtime": 1796531092.3661659,
+    "seen": 1796531230.0376778,
+    "ast_hash": "90aeed6571bbcc6db02c9e0b116f32a3",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/src/stubs/java/JinRyuu/JRMCore/JRMCoreH.java": {
@@ -356,9 +356,9 @@
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tests/java/bigtp/tests/TestRunner.java": {
-    "mtime": 1796530727.901834,
-    "seen": 1796530897.1376033,
-    "ast_hash": "b557644932088d7962e3ce0b6b768e48",
+    "mtime": 1796531093.89053,
+    "seen": 1796531230.037744,
+    "ast_hash": "2b0abe7bd787b88767522c796f729007",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tests/java/bigtp/tests/TpAccessTests.java": {
@@ -734,21 +734,39 @@
     "semantic_hash": ""
   },
   "FINAL_HOMOLOGATION_REPORT.md": {
-    "mtime": 1796530879.4509077,
-    "seen": 1796530897.1377969,
-    "ast_hash": "74bccb4dda1d05c8d8a25036c61b69fe",
+    "mtime": 1796531214.3060155,
+    "seen": 1796531230.0379467,
+    "ast_hash": "ed701ab01084ad660d209c1760c25511",
     "semantic_hash": ""
   },
   "BIGTP_REBUILD/tests/java/bigtp/patcher/CommandGuardTest.java": {
-    "mtime": 1796530726.8983662,
-    "seen": 1796530897.1375248,
-    "ast_hash": "ef6459258b3f07e5ddf071cced6a06de",
+    "mtime": 1796531092.9610615,
+    "seen": 1796531230.0377054,
+    "ast_hash": "ab35b38e889d7ddbf00481c04267111f",
     "semantic_hash": ""
   },
   "FINAL_TECHNICAL_CLOSURE.md": {
-    "mtime": 1796530860.1060789,
-    "seen": 1796530897.1378052,
-    "ast_hash": "887dbd7fcbb8c2e6efe9adb898eab52a",
+    "mtime": 1796531174.0708754,
+    "seen": 1796531230.0379558,
+    "ast_hash": "af68fea86b03c3595baacc7de28eed06",
+    "semantic_hash": ""
+  },
+  "BIGTP_REBUILD/src/stubs/java/net/minecraft/command/ICommandSender.java": {
+    "mtime": 1796531061.1485999,
+    "seen": 1796531230.0376842,
+    "ast_hash": "32ffbece12e772aae73d75c2d84b25f3",
+    "semantic_hash": ""
+  },
+  "BIGTP_REBUILD/src/stubs/java/net/minecraft/util/ChatComponentText.java": {
+    "mtime": 1796531063.144834,
+    "seen": 1796531230.0376997,
+    "ast_hash": "babe42ebaeb43beb5ee67c99cb31febf",
+    "semantic_hash": ""
+  },
+  "BIGTP_REBUILD/src/stubs/java/net/minecraft/util/IChatComponent.java": {
+    "mtime": 1796531062.6323705,
+    "seen": 1796531230.0377023,
+    "ast_hash": "a84d6681a544275dd9418318b9eba771",
     "semantic_hash": ""
   }
 }

@@ -1,11 +1,13 @@
 package bigtp.core;
 
 import JinRyuu.JRMCore.JRMCoreH;
+import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.player.EntityPlayer;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.ChatComponentText;
 
 /**
  * Bytecode-facing facade.
@@ -196,6 +198,32 @@ public final class TpAccess {
     /** Amount applied by the last {@link #spendTracked}/{@link #gainTracked} on this thread. */
     public static long lastWriteAmount() {
         return LAST_WRITE_AMOUNT.get()[0];
+    }
+
+    /**
+     * Human-readable refusal shown when a take is larger than the balance.
+     *
+     * <p>Without this the guard skipped the whole command silently, which looks like a broken
+     * command. The values are the exact longs the guard compared, so the player can see why the
+     * operation was refused.
+     */
+    public static String insufficientMessage(long requested, long balance) {
+        return "\u00a7cTP insuficiente: precisa de " + requested + ", saldo atual " + balance
+                + ". Gasto cancelado.";
+    }
+
+    /**
+     * Sends the refusal notice to whoever ran {@code /jrmctp}.
+     *
+     * <p>Called from the failure branch of the injected guard. The guard has already read the
+     * balance before jumping here; this method reads it again only to render the message, so the
+     * spend path itself stays untouched.
+     */
+    public static void notifyInsufficient(ICommandSender sender, long requested, long balance) {
+        debug("TPREFUSE requested=" + requested + " balance=" + balance);
+        if (sender != null) {
+            sender.func_145747_a(new ChatComponentText(insufficientMessage(requested, balance)));
+        }
     }
 
     /**

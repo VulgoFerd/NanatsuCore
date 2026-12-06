@@ -193,6 +193,9 @@ public final class TpVerifier implements Opcodes {
                 "gainTracked+spendTracked");
         check("ComJrmctp take guard is present in the final bytecode",
                 TpPatcher.hasTakeGuard(command), "read/LLOAD 6/LCMP/IFGE/GOTO->RETURN");
+        check("ComJrmctp refusal branch notifies the sender",
+                TpPatcher.hasInsufficientNotice(command),
+                "notifyInsufficient(sender, requested, balance)");
         check("ComJrmctp spend passes the parsed long amount (LLOAD 6)",
                 TpPatcher.tracksLongAmount(command, "spendTracked")
                         && TpPatcher.tracksLongAmount(command, "gainTracked"),

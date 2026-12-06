@@ -163,6 +163,8 @@ public final class TestRunner {
                 bigtp.patcher.CommandGuardTest::refusesWhenLocalSixIsNotTheParsedAmount);
         runner.run("command: tracked spend refuses without touching authority or mirror",
                 bigtp.patcher.CommandGuardTest::trackedSpendMatchesTheGuardSemantics);
+        runner.run("command: insufficient-balance message is clear and sent",
+                bigtp.patcher.CommandGuardTest::refusalMessageIsClearAndSent);
 
         System.out.println();
         System.out.println("PASSED: " + runner.passed.size());

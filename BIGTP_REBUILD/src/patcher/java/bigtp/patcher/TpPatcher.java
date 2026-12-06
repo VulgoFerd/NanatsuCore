@@ -754,6 +754,15 @@ public final class TpPatcher implements Opcodes {
         guard.add(new InsnNode(LCMP));
         LabelNode proceed = new LabelNode();
         guard.add(new JumpInsnNode(IFGE, proceed));
+        // Refusal branch: tell the sender why the command did nothing instead of returning
+        // silently. Stack: sender, requested amount, current balance.
+        guard.add(new VarInsnNode(ALOAD, 1));
+        guard.add(new VarInsnNode(LLOAD, 6));
+        guard.add(new VarInsnNode(ALOAD, 12));
+        guard.add(new MethodInsnNode(INVOKESTATIC, ACCESS, "read",
+                "(L" + NBT + ";)J", false));
+        guard.add(new MethodInsnNode(INVOKESTATIC, ACCESS, "notifyInsufficient",
+                "(Lnet/minecraft/command/ICommandSender;JJ)V", false));
         guard.add(new JumpInsnNode(GOTO, endLabel));
         guard.add(proceed);
         mn.instructions.insertBefore(takeMatch.get(0), guard);
@@ -838,7 +847,36 @@ public final class TpPatcher implements Opcodes {
             if (!(branch instanceof JumpInsnNode) || branch.getOpcode() != IFGE) {
                 continue;
             }
-            AbstractInsnNode skip = nextReal(branch);
+            AbstractInsnNode sender = nextReal(branch);
+            if (!(sender instanceof VarInsnNode) || sender.getOpcode() != ALOAD
+                    || ((VarInsnNode) sender).var != 1) {
+                continue;
+            }
+            AbstractInsnNode requested = nextReal(sender);
+            if (!(requested instanceof VarInsnNode) || requested.getOpcode() != LLOAD
+                    || ((VarInsnNode) requested).var != 6) {
+                continue;
+            }
+            AbstractInsnNode tag = nextReal(requested);
+            if (!(tag instanceof VarInsnNode) || tag.getOpcode() != ALOAD
+                    || ((VarInsnNode) tag).var != 12) {
+                continue;
+            }
+            AbstractInsnNode balance = nextReal(tag);
+            if (!(balance instanceof MethodInsnNode) || !ACCESS.equals(
+                    ((MethodInsnNode) balance).owner) || !"read".equals(
+                    ((MethodInsnNode) balance).name)) {
+                continue;
+            }
+            AbstractInsnNode notice = nextReal(balance);
+            if (!(notice instanceof MethodInsnNode) || !ACCESS.equals(
+                    ((MethodInsnNode) notice).owner)
+                    || !"notifyInsufficient".equals(((MethodInsnNode) notice).name)
+                    || !"(Lnet/minecraft/command/ICommandSender;JJ)V".equals(
+                            ((MethodInsnNode) notice).desc)) {
+                continue;
+            }
+            AbstractInsnNode skip = nextReal(notice);
             if (!(skip instanceof JumpInsnNode) || skip.getOpcode() != GOTO) {
                 continue;
             }
@@ -851,6 +889,20 @@ public final class TpPatcher implements Opcodes {
             }
         }
         return guards == 1;
+    }
+
+    /** True when the guard's refusal branch sends exactly one clear notice. */
+    static boolean hasInsufficientNotice(MethodNode mn) {
+        int notices = 0;
+        for (AbstractInsnNode n = mn.instructions.getFirst(); n != null; n = n.getNext()) {
+            if (n instanceof MethodInsnNode) {
+                MethodInsnNode m = (MethodInsnNode) n;
+                if (ACCESS.equals(m.owner) && "notifyInsufficient".equals(m.name)) {
+                    notices++;
+                }
+            }
+        }
+        return notices == 1 && hasTakeGuard(mn);
     }
 
     /** True when the tracked write is called with {@code LLOAD 6} (the parsed amount). */

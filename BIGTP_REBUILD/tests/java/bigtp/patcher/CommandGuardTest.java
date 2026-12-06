@@ -44,6 +44,7 @@ public final class CommandGuardTest implements Opcodes {
         TpPatcher.patchCommandWrites(mn);
 
         Assert.isTrue("guard present after patch", TpPatcher.hasTakeGuard(mn));
+        Assert.isTrue("refusal branch notifies the sender", TpPatcher.hasInsufficientNotice(mn));
         Assert.isTrue("spendTracked receives LLOAD 6", TpPatcher.tracksLongAmount(mn, "spendTracked"));
         Assert.isTrue("gainTracked receives LLOAD 6", TpPatcher.tracksLongAmount(mn, "gainTracked"));
         Assert.isTrue("amount still comes from Long.parseLong", TpPatcher.hasParsedLongAmount(mn, 6));
@@ -84,6 +85,25 @@ public final class CommandGuardTest implements Opcodes {
         }
 
         Assert.isTrue("unverified amount local is refused", rejected(mn));
+    }
+
+    /** The refusal message names both values and reaches the command sender. */
+    public static void refusalMessageIsClearAndSent() {
+        String message = TpAccess.insufficientMessage(9_000_000_000L, 1_000L);
+        Assert.isTrue("message mentions the requested amount",
+                message.contains("9000000000"));
+        Assert.isTrue("message mentions the current balance", message.contains("1000"));
+        Assert.isTrue("message says the spend was cancelled", message.contains("cancelado"));
+
+        final String[] delivered = new String[1];
+        net.minecraft.command.ICommandSender sender = new net.minecraft.command.ICommandSender() {
+            @Override
+            public void func_145747_a(net.minecraft.util.IChatComponent text) {
+                delivered[0] = ((net.minecraft.util.ChatComponentText) text).func_150260_c();
+            }
+        };
+        TpAccess.notifyInsufficient(sender, 9_000_000_000L, 1_000L);
+        Assert.equal("sender receives the refusal", message, delivered[0]);
     }
 
     /**
