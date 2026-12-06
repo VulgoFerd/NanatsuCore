@@ -103,7 +103,12 @@ Para cada journal não-`COMMITTED`:
   - NBT já no estado preparado → completa (ledger + journal `COMMITTED`).
   - NBT ainda no estado original → re-aplica uma vez; se verificar, completa; senão
     restaura backup e marca `ABORTED`.
-  - NBT divergente (modificado externamente) → marca `SUSPECT`, não toca.
+  - NBT divergente **estruturalmente** (arquivo ausente, NBT corrompido,
+    `ForgeData`/`PlayerPersisted` ausente, autoridade LONG `jrmcTpL` inesperada) →
+    marca `SUSPECT`, não toca. Alterações legítimas do espelho `jrmcTpint`
+    (ganho/gasto de TP) e de outros campos **não** marcam `SUSPECT` nem bloqueiam
+    a restauração: o hash integral do prepare deixou de ser condição de bloqueio e
+    permanece apenas como evidência/histórico.
 - **restore:**
   - autoridade já == `balance_after` → completa.
   - autoridade == `balance_before` → re-aplica; se verificar, completa; senão `ABORTED`.
@@ -182,10 +187,13 @@ python BIGTP_REBUILD/tools/rollback_restore.py --world <servidor>
 
 - **Perda inevitável:** TP acima de `2.147.483.647` não é representável na build stock.
   O jogador fica limitado a esse teto durante a janela stock; o excesso é devolvido apenas
-  quando o BigTP retorna (passo 4.4).
+  quando o BigTP retorna (passo 4.4). Ganho de TP acima de `INT_MAX` durante a janela
+  stock também não é representável no espelho INT e é perdido.
 - O procedimento foi testado com **um** jogador e **um** mundo. Multiplayer (vários
   playerdata) não foi exercitado em ambiente real, mas o script itera sobre todos os
-  `.dat` em `playerdata/` e a suíte de testes cobre o comportamento por arquivo.
+  `.dat` em `playerdata/` e a suíte de testes cobre o comportamento por arquivo,
+  incluindo alterações legítimas do playerdata durante a janela stock e detecção
+  estrutural de `SUSPECT`.
 - Teste de carga multiplayer continua fora de escopo (instrução do projeto).
 
 ## 6. O que nunca deve ser feito manualmente
@@ -232,7 +240,7 @@ keep  player.dat   ja restaurado em 2026-...
 - `BIGTP_REBUILD/tools/bigtp_journal.py` — journal, lock, hashes, recuperação, migração de ledger.
 - `BIGTP_REBUILD/tools/rollback_prepare.py` — passo 4.1.
 - `BIGTP_REBUILD/tools/rollback_restore.py` — passo 4.4.
-- Suíte: `BIGTP_REBUILD/tools/tests/test_rollback.py` (41 testes, arquivos reais em diretório temporário, injeção de falha em 5 etapas do prepare + 4 do restore, dry-run somente leitura, integridade de backup, ABORTED).
+- Suíte: `BIGTP_REBUILD/tools/tests/test_rollback.py` (48 testes, arquivos reais em diretório temporário, injeção de falha em 5 etapas do prepare + 4 do restore, dry-run somente leitura, integridade de backup, ABORTED, alterações legítimas na janela stock, detecção estrutural de SUSPECT).
 - Evidência bruta: `AUDITORIA_DBC/ROLLBACK_TEST_Server/` (servidor de teste, porta 25568).
 
 ## 9. Hashes dos JARs funcionais (inalterados)

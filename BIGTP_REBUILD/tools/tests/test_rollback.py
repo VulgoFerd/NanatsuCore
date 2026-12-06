@@ -138,6 +138,91 @@ class TestBasic(Base):
         self.assertEqual(a0, 2996220978)
 
 
+# ---------- Legitimate stock-window changes ----------
+
+class TestLegitimateStockChanges(Base):
+    def test_restore_after_legitimate_gain(self):
+        rp.prepare_world(self.world)
+        excess = 2996220978 - INT_MAX
+        # simulacao de ganho de TP durante janela stock (mirror sobe, mas < INT_MAX)
+        import bigtp_nbt as nbt
+        rn, node = nbt.load(self.path)
+        pp = nbt.player_persisted(node)
+        new_mirror = 2000000000
+        pp["jrmcTpint"] = (nbt.TAG_INT, new_mirror)
+        nbt.atomic_save(self.path, rn, node)
+        rr.restore_world(self.world)
+        a, m = read_tp(self.path)
+        expected = new_mirror + excess
+        if expected > LONG_MAX:
+            expected = LONG_MAX
+        self.assertEqual(a, expected)
+        self.assertEqual(m, min(expected, INT_MAX))
+
+    def test_restore_after_legitimate_spend(self):
+        rp.prepare_world(self.world)
+        excess = 2996220978 - INT_MAX
+        import bigtp_nbt as nbt
+        rn, node = nbt.load(self.path)
+        pp = nbt.player_persisted(node)
+        new_mirror = 1000000
+        pp["jrmcTpint"] = (nbt.TAG_INT, new_mirror)
+        nbt.atomic_save(self.path, rn, node)
+        rr.restore_world(self.world)
+        a, m = read_tp(self.path)
+        expected = new_mirror + excess
+        if expected > LONG_MAX:
+            expected = LONG_MAX
+        self.assertEqual(a, expected)
+        self.assertEqual(m, min(expected, INT_MAX))
+
+    def test_restore_preserves_other_fields(self):
+        rp.prepare_world(self.world)
+        import bigtp_nbt as nbt
+        rn, node = nbt.load(self.path)
+        pp = nbt.player_persisted(node)
+        pp["jrmcTpint"] = (nbt.TAG_INT, 1500000000)
+        pp["playerName"] = (nbt.TAG_STRING, "Steve")
+        pp["xp"] = (nbt.TAG_INT, 42)
+        nbt.atomic_save(self.path, rn, node)
+        rr.restore_world(self.world)
+        rn2, node2 = nbt.load(self.path)
+        pp2 = nbt.player_persisted(node2)
+        self.assertEqual(pp2.get("playerName"), (nbt.TAG_STRING, "Steve"))
+        self.assertEqual(pp2.get("xp"), (nbt.TAG_INT, 42))
+        a, m = nbt.read_tp(pp2)
+        self.assertIsNotNone(a)
+
+    def test_restore_after_gain_then_second_run_no_duplication(self):
+        rp.prepare_world(self.world)
+        excess = 2996220978 - INT_MAX
+        import bigtp_nbt as nbt
+        rn, node = nbt.load(self.path)
+        pp = nbt.player_persisted(node)
+        pp["jrmcTpint"] = (nbt.TAG_INT, 1800000000)
+        nbt.atomic_save(self.path, rn, node)
+        rr.restore_world(self.world)
+        a1, _ = read_tp(self.path)
+        # second restore must be no-op
+        rr.restore_world(self.world)
+        a2, _ = read_tp(self.path)
+        self.assertEqual(a1, a2)
+
+    def test_restore_refuses_authority_present_after_tamper(self):
+        rp.prepare_world(self.world)
+        rr.restore_world(self.world)
+        # re-add authority manually (simulate duplication attempt) -> refuse
+        import bigtp_nbt as nbt
+        rn, node = nbt.load(self.path)
+        pp = nbt.player_persisted(node)
+        # remove restored flag
+        ledger_path = os.path.join(jn.backup_root(self.world), jn.LEDGER_NAME)
+        ledger = jn.load_ledger(ledger_path)
+        ledger["files"][self.name]["restored"] = False
+        jn.save_ledger(ledger_path, ledger)
+        with self.assertRaises(jn.InconsistentState):
+            rr.restore_world(self.world)
+
 # ---------- Crash recovery ----------
 
 class TestCrashRecovery(Base):
@@ -287,37 +372,66 @@ class TestIntegrity(Base):
         with self.assertRaises(jn.InconsistentState):
             rp.prepare_world(self.world)
 
-    def test_external_modification_suspect(self):
+    def test_legitimate_mirror_change_not_suspect(self):
         rp.prepare_world(self.world)
-        # captura o hash do NBT preparado
-        prepared_hash = jn.sha256_file(self.path)
-        # altera o playerdata externamente de forma valida (muda mirror)
+        # altera o playerdata externamente de forma legitima (ganho de TP no stock)
         import bigtp_nbt as nbt
         rn, node = nbt.load(self.path)
         pp = nbt.player_persisted(node)
         pp["jrmcTpint"] = (nbt.TAG_INT, 12345)
+        # outro campo legitimo
+        pp["someOtherField"] = (nbt.TAG_INT, 99)
         nbt.atomic_save(self.path, rn, node)
-        # saldo/autoridade nao devem ser alterados pela recuperacao
-        a_before, m_before = nbt.read_tp(nbt.player_persisted(nbt.load(self.path)[1]))
-        # recupera
+        # recupera: nao deve marcar SUSPECT
         treated = jn.recover_pending(self.world)
-        self.assertTrue(len(treated) >= 1)
-        # journal deve estar SUSPECT
+        # journal deve permanecer COMMITTED
         journals = jn.list_journals(self.world)
         prep_journals = [j for j in journals if j.get("op") == "prepare"]
-        self.assertTrue(any(j.get("state") == "SUSPECT" for j in prep_journals),
-                        "nenhum journal SUSPECT apos divergencia")
-        # NBT nao deve ter sido alterado indevidamente (sem autoridade introduzida)
+        self.assertTrue(all(j.get("state") != "SUSPECT" for j in prep_journals),
+                        "journal marcado SUSPECT indevidamente apos alteracao legitima")
+        # NBT intacto: mirror preservado, sem autoridade introduzida, campo extra preservado
         rn2, node2 = nbt.load(self.path)
         pp2 = nbt.player_persisted(node2)
         a2, m2 = nbt.read_tp(pp2)
-        self.assertIsNone(a2, "autoridade LONG nao deve aparecer apos recuperacao SUSPECT")
-        # ledger nao deve marcar COMMITTED com hash divergente
+        self.assertIsNone(a2, "autoridade LONG nao deve aparecer")
+        self.assertEqual(m2, 12345, "mirror legitimo deve ser preservado")
+        self.assertEqual(pp2.get("someOtherField"), (nbt.TAG_INT, 99), "campo extra deve ser preservado")
+        # ledger continua COMMITTED
         ledger = jn.load_ledger(os.path.join(jn.backup_root(self.world), jn.LEDGER_NAME))
         entry = ledger["files"].get(self.name, {})
-        # ou nao existe ou nao esta COMMITTED com hash modificado igual ao tampered
-        if entry.get("state") == "COMMITTED":
-            self.assertNotEqual(entry.get("hashes", {}).get("modified"), jn.sha256_file(self.path))
+        self.assertEqual(entry.get("state"), "COMMITTED")
+
+    def test_structural_invalid_authority_suspect(self):
+        rp.prepare_world(self.world)
+        # reintroduz autoridade LONG durante janela stock (estado estruturalmente invalido)
+        import bigtp_nbt as nbt
+        rn, node = nbt.load(self.path)
+        pp = nbt.player_persisted(node)
+        pp["jrmcTpL"] = (nbt.TAG_LONG, 999)
+        nbt.atomic_save(self.path, rn, node)
+        treated = jn.recover_pending(self.world)
+        self.assertTrue(len(treated) >= 1)
+        journals = jn.list_journals(self.world)
+        prep_journals = [j for j in journals if j.get("op") == "prepare"]
+        self.assertTrue(any(j.get("state") == "SUSPECT" for j in prep_journals),
+                        "nenhum journal SUSPECT apos autoridade LONG inesperada")
+        # NBT nao alterado indevidamente
+        rn2, node2 = nbt.load(self.path)
+        pp2 = nbt.player_persisted(node2)
+        a2, m2 = nbt.read_tp(pp2)
+        self.assertEqual(a2, 999)
+
+    def test_corrupted_nbt_suspect(self):
+        rp.prepare_world(self.world)
+        # corrompe o NBT
+        with open(self.path, "wb") as f:
+            f.write(b"garbage not gzip")
+        treated = jn.recover_pending(self.world)
+        self.assertTrue(len(treated) >= 1)
+        journals = jn.list_journals(self.world)
+        prep_journals = [j for j in journals if j.get("op") == "prepare"]
+        self.assertTrue(any(j.get("state") == "SUSPECT" for j in prep_journals),
+                        "nenhum journal SUSPECT apos NBT corrompido")
 
     def test_concurrency_lock(self):
         lk = jn.acquire_lock(self.world)

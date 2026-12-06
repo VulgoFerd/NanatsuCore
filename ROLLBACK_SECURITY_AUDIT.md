@@ -35,6 +35,46 @@ Ran 41 tests in 4.944s
 OK
 ```
 
+## 3.1 Correção final do falso positivo (commit posterior)
+
+Problema: `recover_pending()` comparava o hash integral do playerdata atual com o hash
+registrado durante `rollback_prepare.py`. Qualquer divergência marcava a transação como
+`SUSPECT`. Isso era incompatível com o próprio procedimento: durante a janela stock,
+ o jogo pode modificar e salvar normalmente o playerdata (ganhos/gastos de TP e outros
+campos). A divergência de hash bloqueava a restauração legítima.
+
+Correção aplicada em `bigtp_journal.recover_pending()` (apenas o ramo `COMMITTED` do
+prepare):
+
+- A igualdade integral do hash do prepare **deixou de ser** condição de bloqueio.
+- Os hashes permanecem registrados como evidência/histórico.
+- A detecção de `SUSPECT` passou a ser **estrutural**, apenas nos casos que podem
+  causar duplicação/perda de TP:
+    * arquivo ausente;
+    * NBT corrompido (falha de leitura);
+    * `ForgeData`/`PlayerPersisted` ausente (estrutura inválida);
+    * autoridade LONG (`jrmcTpL`) presente durante a janela stock (inesperada).
+- Alterações legítimas do mirror `jrmcTpint` (ganho/gasto) e de outros campos não
+  marcam `SUSPECT` nem alteram o NBT.
+
+Em `rollback_restore.py`, a restauração já utilizava o espelho INT atual como base
+(`base = authority if authority is not None else (mirror or 0)`), de modo que o excesso
+registrado é somado sobre o saldo atual, limitado apenas por `LONG_MAX`. As proteções
+contra duplicação (autoridade LONG já existente), concorrência (lock), corrupção
+(backup/integridade) e recuperação de transações interrompidas foram preservadas.
+
+Testes adicionados/atualizados:
+- `test_legitimate_mirror_change_not_suspect`: alteração legítima do mirror não marca
+  SUSPECT; NBT e ledger permanecem intactos.
+- `test_structural_invalid_authority_suspect`: autoridade LONG inesperada → SUSPECT.
+- `test_corrupted_nbt_suspect`: NBT corrompido → SUSPECT.
+- `TestLegitimateStockChanges` (5 testes): restore após ganho, após gasto, preservação
+  de outros campos, segunda execução sem duplicação, recusa de autoridade presente.
+
+A auditoria anterior (`test_external_modification_suspect`) foi substituída por
+`test_legitimate_mirror_change_not_suspect` + `test_structural_invalid_authority_suspect`,
+ refletindo o comportamento implementado.
+
 ## 4. Segunda auditoria (commit `e7e7a1e`) — cinco pendências corrigidas
 
 A revisão estática identificou cinco pendências, todas corrigidas e cobertas por testes:
@@ -77,17 +117,18 @@ A revisão estática identificou cinco pendências, todas corrigidas e cobertas 
    - Testes `test_dry_run_does_not_modify` e `test_restore_dry_run_does_not_modify`
      comparam snapshot (hashes + tamanhos) de todos os arquivos antes e depois.
 
-## 5. Testes executados (segunda versão)
+## 5. Testes executados (versão final)
 
 Suíte: `BIGTP_REBUILD/tools/tests/test_rollback.py`.
 
 ```
-Ran 30 tests in 4.035s
+Ran 48 tests in 5.736s
 OK
 ```
 
-Cobertura total: 30 testes, arquivos reais em diretório temporário, injeção de falha em
-5 etapas do prepare + 4 do restore.
+Cobertura total: 48 testes, arquivos reais em diretório temporário, injeção de falha em
+5 etapas do prepare + 4 do restore, além de cenários de alterações legítimas durante a
+janela stock (ganho, gasto, outros campos) e detecção estrutural de SUSPECT.
 
 ## 6. Cenários de falha simulados
 
@@ -121,9 +162,14 @@ Cobertura total: 30 testes, arquivos reais em diretório temporário, injeção 
 - **Multiplayer não testado em ambiente real:** a suíte cobre o comportamento por arquivo,
   mas não foi exercitada com N jogadores simultâneos em servidor real.
 - **Resolução manual de `SUSPECT`:** transações em estado `SUSPECT` exigem intervenção
-  humana; o sistema não tenta resolver automaticamente (por segurança).
+  humana; o sistema não tenta resolver automaticamente (por segurança). A detecção agora é
+  estrutural (NBT corrompido, autoridade LONG inesperada, persisted ausente, arquivo ausente),
+  não mais por divergência de hash integral.
 - **Backup externo não automatizado:** o procedimento assume que o operador copia
   `bigtp_rollback_backup/` junto com o mundo em caso de migração de servidor.
+- **Ganho de TP acima de INT_MAX durante a janela stock:** se o jogador ganhar TP além de
+  2.147.483.647 durante a janela stock, o excesso não é representável no espelho INT e é
+  perdido. Limitação inerente ao espelho INT.
 
 ## 9. Hashes dos JARs (inalterados)
 
@@ -147,7 +193,10 @@ JARs originais (stock) também inalterados:
 
 **APROVADO COM RESSALVAS**
 
-Todos os critérios transacionais foram atendidos e demonstrados por 41 testes automatizados
-com arquivos reais e injeção de falha em 5 etapas do prepare + 4 do restore. Não existem
-falhas críticas de perda, duplicação ou corrupção de TP. As limitações listadas na seção 8 são inerentes ao escopo e não representam falhas
-no utilitário. Nenhuma segurança absoluta é declarada sem evidência.
+Todos os critérios transacionais foram atendidos e demonstrados por 48 testes automatizados
+com arquivos reais e injeção de falha em 5 etapas do prepare + 4 do restore. O falso
+positivo de `SUSPECT` por divergência de hash foi corrigido: a detecção passou a ser
+estrutural, permitindo alterações legítimas do playerdata durante a janela stock sem
+bloqueio. Não existem falhas críticas de perda, duplicação ou corrupção de TP. As
+limitações listadas na seção 8 são inerentes ao escopo e não representam falhas no
+utilitário. Nenhuma segurança absoluta é declarada sem evidência.

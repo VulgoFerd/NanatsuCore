@@ -354,9 +354,15 @@ def recover_pending(world_arg, apply_prepare_fn=None, apply_restore_fn=None):
     for j in list_journals(world_arg):
         state = j.get("state")
         if state == "COMMITTED":
-            # verifica integridade: se o arquivo foi alterado externamente, marca SUSPECT
+            # Durante a janela stock, o jogo pode modificar legitimamente o
+            # playerdata (ganhos/gastos de TP, outros campos). O hash completo
+            # do prepare NAO e mais condicao de bloqueio: alteracoes legitimas
+            # sao esperadas. Mantemos os hashes como evidencia/historico.
+            # Apenas estados estruturalmente invalidos (NBT corrompido,
+            # autoridade LONG inesperada, arquivo ausente, persisted ausente)
+            # sao marcados SUSPECT, para evitar duplicacao/perda de TP.
             fname = j.get("file")
-            if fname and (j.get("hashes") or {}).get("modified"):
+            if fname:
                 # se ja restaurado, o hash do prepare esta obsoleto (ignorar)
                 try:
                     ledger_path = os.path.join(backup_root(world_arg), LEDGER_NAME)
@@ -368,21 +374,48 @@ def recover_pending(world_arg, apply_prepare_fn=None, apply_restore_fn=None):
                     pass
                 data_dir = playerdata_dir(world_arg)
                 path = os.path.join(data_dir, fname)
-                if os.path.isfile(path):
-                    if sha256_file(path) != (j.get("hashes") or {}).get("modified"):
-                        j["state"] = "SUSPECT"
-                        j["reason"] = "playerdata alterado externamente (hash divergente)"
-                        write_journal(world_arg, j)
-                        # refletir no ledger
-                        try:
-                            ledger_path = os.path.join(backup_root(world_arg), LEDGER_NAME)
-                            ledger = load_ledger(ledger_path)
-                            if fname in ledger.get("files", {}):
-                                ledger["files"][fname]["state"] = "SUSPECT"
-                                save_ledger(ledger_path, ledger)
-                        except Exception:
-                            pass
-                        treated.append(j.get("txid"))
+                if not os.path.isfile(path):
+                    j["state"] = "SUSPECT"
+                    j["reason"] = "playerdata ausente"
+                    write_journal(world_arg, j)
+                    try:
+                        ledger_path = os.path.join(backup_root(world_arg), LEDGER_NAME)
+                        ledger = load_ledger(ledger_path)
+                        if fname in ledger.get("files", {}):
+                            ledger["files"][fname]["state"] = "SUSPECT"
+                            save_ledger(ledger_path, ledger)
+                    except Exception:
+                        pass
+                    treated.append(j.get("txid"))
+                    continue
+                suspect_reason = None
+                try:
+                    import bigtp_nbt as _nbt
+                    _rn, _rnode = _nbt.load(path)
+                    _persisted = _nbt.player_persisted(_rnode)
+                    if _persisted is None:
+                        suspect_reason = "ForgeData/PlayerPersisted ausente (estrutura invalida)"
+                    else:
+                        _authority, _mirror = _nbt.read_tp(_persisted)
+                        if _authority is not None:
+                            suspect_reason = (
+                                "autoridade LONG inesperada durante janela stock "
+                                "(authority=%r)" % (_authority,))
+                except Exception as _e:
+                    suspect_reason = "NBT corrompido: %s" % _e
+                if suspect_reason:
+                    j["state"] = "SUSPECT"
+                    j["reason"] = suspect_reason
+                    write_journal(world_arg, j)
+                    try:
+                        ledger_path = os.path.join(backup_root(world_arg), LEDGER_NAME)
+                        ledger = load_ledger(ledger_path)
+                        if fname in ledger.get("files", {}):
+                            ledger["files"][fname]["state"] = "SUSPECT"
+                            save_ledger(ledger_path, ledger)
+                    except Exception:
+                        pass
+                    treated.append(j.get("txid"))
             continue
         # ABORTED e SUSPECT nao sao reaplicados automaticamente: exigem
         # intervencao manual (ou reexecucao explicita do script).
