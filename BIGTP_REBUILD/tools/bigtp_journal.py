@@ -1,4 +1,11 @@
-"""Journal transacional e utilitarios de integridade para o rollback.
+"""Ledger transacional e utilitarios de integridade para o rollback do BigTP.
+
+Fonte de verdade (arquitetura atual):
+    O arquivo `ledger.json` (BACKUP_DIRNAME/ledger.json) e a UNICA fonte de
+    verdade para transacoes de prepare/restore. Nao existem mais journals
+    separados como parte do fluxo operacional. Arquivos antigos em
+    `bigtp_rollback_backup/journal/*.json` podem existir por compatibilidade
+    historica, mas NAO sao lidos nem atualizados pelo fluxo atual.
 
 Estados de uma transacao:
     PREPARED   - intencao registrada, NBT pode ou nao ter sido alterado
@@ -6,9 +13,10 @@ Estados de uma transacao:
     ABORTED    - operacao desfeita usando o backup
     SUSPECT    - playerdata divergiu do esperado; requer resolucao manual
 
-O journal e a fonte de verdade para recuperacao apos crash. O ledger e a visao
-consolidada para o usuario. Os dois sao atualizados em sequencia; se o processo
-cair entre eles, a recuperacao reconcilia usando hashes e o backup.
+Funcoes de journal (write_journal/read_journal/list_journals/_journal_path e
+_commit_restore) sao LEGADO: mantidas apenas para compatibilidade historica e
+nao participam do fluxo atual. Nao devem ser tratadas como segunda fonte de
+verdade. _commit_restore nao e chamado por nenhum fluxo operacional.
 """
 
 import hashlib
@@ -236,6 +244,7 @@ def playerdata_dir(world_arg):
 
 
 def journal_dir(world_arg):
+    """Caminho do diretorio de journals historicos (compatibilidade). Nao e fonte de verdade."""
     return os.path.join(backup_root(world_arg), JOURNAL_DIRNAME)
 
 
@@ -284,10 +293,12 @@ def save_ledger(path, ledger):
 # ---------- journal ----------
 
 def _journal_path(world_arg, txid):
+    """LEGADO: caminho do arquivo de journal historico. Nao usado pelo fluxo atual."""
     return os.path.join(journal_dir(world_arg), "%s.json" % txid)
 
 
 def write_journal(world_arg, entry):
+    """LEGADO: grava um journal separado (compatibilidade historica). Nao chamado pelo fluxo atual; o ledger e a fonte de verdade."""
     os.makedirs(journal_dir(world_arg), exist_ok=True)
     entry = dict(entry)
     entry["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
@@ -295,6 +306,7 @@ def write_journal(world_arg, entry):
 
 
 def read_journal(world_arg, txid):
+    """LEGADO: le um journal historico. Nao usado pelo fluxo atual."""
     path = _journal_path(world_arg, txid)
     if not os.path.isfile(path):
         return None
@@ -303,6 +315,7 @@ def read_journal(world_arg, txid):
 
 
 def list_journals(world_arg):
+    """LEGADO: lista journals historicos. Nao usado pelo fluxo atual."""
     jd = journal_dir(world_arg)
     if not os.path.isdir(jd):
         return []
@@ -664,6 +677,7 @@ def schema_probe(world_arg):
 
 
 def _commit_restore(world_arg, j, path):
+    """LEGADO: nao chamado por nenhum fluxo operacional. Mantido por compatibilidade; nao cria journals no fluxo atual."""
     broot = backup_root(world_arg)
     ledger_path = os.path.join(broot, LEDGER_NAME)
     ledger = load_ledger(ledger_path)
