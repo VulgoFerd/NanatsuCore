@@ -5,13 +5,12 @@ Data: 2026-12-06 · Repositório: `VulgoFerd/NanatsuCore` · Branch: `master`
 ## A. Estado do repositório
 
 - **Commit inicial (base obrigatória):** `dadb789105b834f0a4ed706ebe432fcab9fbe23e`.
-- **HEAD de referência desta rodada:** `fa0395162bd12f94ba3339cceca14222c9adc4cc`.
+- **HEAD de referência desta rodada:** `8acfdc814ec28dafd73923289ab9a38eb638b090`.
 - **Commit final:** o commit que contém este arquivo (ver `git log -1 --format=%H`).
 - **Branch:** `master`.
-- **Arquivos alterados nesta rodada (7):** `BIGTP_REBUILD/tools/rollback_prepare.py`,
-  `BIGTP_REBUILD/tools/tests/test_rollback.py`, `INSTALLATION_AND_ROLLBACK.md`,
-  `ROLLBACK_PROCEDURE.md`, `ROLLBACK_SECURITY_AUDIT.md`, `REMAINING_RISKS.md`,
-  `FINAL_FREEZE_REPORT.md`.
+- **Arquivos alterados nesta rodada (4):** `BIGTP_REBUILD/tools/tests/test_rollback.py`,
+  `FINAL_FREEZE_REPORT.md`, `INSTALLATION_AND_ROLLBACK.md`,
+  `ROLLBACK_SECURITY_AUDIT.md`.
 - **Arquivos removidos:** nenhum.
 - **JARs finais / binários:** nenhum alterado (ver §D).
 
@@ -68,10 +67,12 @@ Data: 2026-12-06 · Repositório: `VulgoFerd/NanatsuCore` · Branch: `master`
    - Arquivos: `BIGTP_REBUILD/tools/rollback_prepare.py`.
 
 7. **Testes adicionados (rodada final)**
-   - `TestSingleCycle` ampliado de 2 para 6 testes: dry-run da primeira preparação permitida;
+   - `TestSingleCycle` ampliado de 6 para 8 testes: dry-run da primeira preparação permitida;
      dry-run da segunda rejeitada; rejeição completa (integridade de todos os arquivos,
      journals, locks, diretórios, temporários); recuperação de prepare interrompido permite
-     nova prepare; recuperação de restore interrompido rejeita nova prepare; rejeição normal.
+     nova prepare; recuperação de restore interrompido rejeita nova prepare; rejeição normal;
+     exclusão mútua do lock; corrida determinística entre pré-check e aquisição do lock
+     (processo B executa restore real, revalidação de A detecta ciclo concluído e rejeita).
    - Arquivos: `BIGTP_REBUILD/tools/tests/test_rollback.py`.
 
 ## C. Rollback

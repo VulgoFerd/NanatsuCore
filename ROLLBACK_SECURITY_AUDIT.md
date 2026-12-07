@@ -126,7 +126,7 @@ Ran 57 tests in 6.006s
 OK
 ```
 
-Ciclo único formal: `TestSingleCycle` (6 testes) valida a rejeição clara do segundo
+Ciclo único formal: `TestSingleCycle` (8 testes) valida a rejeição clara do segundo
 `prepare` após um ciclo concluído (execução normal e dry-run), a integridade de todos os
 arquivos (playerdata, ledger, backups, journals, locks, diretórios, temporários), a
 recuperação de transações interrompidas sem bloqueio indevido e a permissão de prepare

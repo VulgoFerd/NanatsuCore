@@ -188,7 +188,7 @@ novo ciclo, restaure o mundo a partir de um backup integral consistente e rode o
 zero. Não edite o ledger manualmente, não apague `restored = true`, não gere TXIDs novos sobre
 transações antigas e não sobrescreva backups.
 
-Cobertura: `BIGTP_REBUILD/tools/tests/test_rollback.py` — `TestSingleCycle` (6 testes).
+Cobertura: `BIGTP_REBUILD/tools/tests/test_rollback.py` — `TestSingleCycle` (8 testes).
 
 ## 7. Resolução de conflitos de mods duplicados
 
