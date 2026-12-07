@@ -102,8 +102,8 @@ Data: 2026-12-06 · Repositório: `VulgoFerd/NanatsuCore` · Branch: `master`
 
 | Arquivo | SHA-256 | Tamanho (bytes) |
 |---|---|---:|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | `cb1823108d8664a476a51931141760f2ad6ed53d3f5118a40afca69f0d48d5e3` | 2.583.343 |
-| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | `bb7f4380574675073ccc73d80668ad4b82ff3e52cc250bdedb1526a94c0e31db` | 5.160.642 |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | `7417de264454227a0cd33b3f7edc699ced256112fa7a85c22c772fb8f506e0e9` | 2.583.343 |
+| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | `45901c199a49c533992eea58bf51187ac342236c46ecd386e7ef775bb19598c0` | 5.160.642 |
 | `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` | 15.177.093 |
 
 Confirmação de integridade: hashes idênticos aos da homologação final de 06/12/2026
