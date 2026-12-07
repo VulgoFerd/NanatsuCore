@@ -122,7 +122,7 @@ A revisão estática identificou cinco pendências, todas corrigidas e cobertas 
 Suíte: `BIGTP_REBUILD/tools/tests/test_rollback.py`.
 
 ```
-Ran 56 tests in 5.756s
+Ran 57 tests in 6.006s
 OK
 ```
 
@@ -132,7 +132,7 @@ arquivos (playerdata, ledger, backups, journals, locks, diretórios, temporário
 recuperação de transações interrompidas sem bloqueio indevido e a permissão de prepare
 após recuperação de um ciclo não concluído.
 
-Cobertura total: 56 testes, arquivos reais em diretório temporário, injeção de falha em
+Cobertura total: 57 testes, arquivos reais em diretório temporário, injeção de falha em
 5 etapas do prepare + 4 do restore, além de cenários de alterações legítimas durante a
 janela stock (ganho, gasto, outros campos), detecção estrutural de SUSPECT e política de
 ciclo único com dry-run e concorrência.
@@ -156,7 +156,7 @@ ciclo único com dry-run e concorrência.
 
 - Hashes SHA-256 registrados para original, backup e modificado em cada transação.
 - Lock impede concorrência (teste `test_concurrency_lock`).
-- Migração de ledger antigo preserva entradas e gera journals (`test_old_ledger_migration`).
+- Migração de ledger antigo atribui identificadores/transações e preserva entradas no próprio ledger, sem criar journals separados (`test_old_ledger_migration`).
 - TP acima de 2^31 (2.996.220.978) preservado após prepare+restore.
 - Idempotência comprovada: segunda execução de prepare/restore não altera o saldo.
 - Dry-run comprovadamente não altera nenhum arquivo (hashes + tamanhos).
@@ -200,7 +200,7 @@ JARs originais (stock) também inalterados:
 
 **APROVADO COM RESSALVAS**
 
-Todos os critérios transacionais foram atendidos e demonstrados por 56 testes automatizados
+Todos os critérios transacionais foram atendidos e demonstrados por 57 testes automatizados
 com arquivos reais e injeção de falha em 5 etapas do prepare + 4 do restore. O falso
 positivo de `SUSPECT` por divergência de hash foi corrigido: a detecção passou a ser
 estrutural, permitindo alterações legítimas do playerdata durante a janela stock sem

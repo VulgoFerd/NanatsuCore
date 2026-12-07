@@ -8,7 +8,7 @@ Data: 2026-12-06 · Repositório: `VulgoFerd/NanatsuCore` · Branch: `master`
 - **HEAD de referência desta rodada:** `fa0395162bd12f94ba3339cceca14222c9adc4cc`.
 - **Commit final:** o commit que contém este arquivo (ver `git log -1 --format=%H`).
 - **Branch:** `master`.
-- **Arquivos alterados nesta rodada (6):** `BIGTP_REBUILD/tools/rollback_prepare.py`,
+- **Arquivos alterados nesta rodada (7):** `BIGTP_REBUILD/tools/rollback_prepare.py`,
   `BIGTP_REBUILD/tools/tests/test_rollback.py`, `INSTALLATION_AND_ROLLBACK.md`,
   `ROLLBACK_PROCEDURE.md`, `ROLLBACK_SECURITY_AUDIT.md`, `REMAINING_RISKS.md`,
   `FINAL_FREEZE_REPORT.md`.
@@ -76,13 +76,13 @@ Data: 2026-12-06 · Repositório: `VulgoFerd/NanatsuCore` · Branch: `master`
 
 ## C. Rollback
 
-- **Decisão sobre múltiplos ciclos:** Alternativa B — ciclo único formal por jogador/mundo. Um
+- **Decisão sobre múltiplos ciclos:** Alternativa B — ciclo único formal por instância/cópia do mundo. Um
   segundo `prepare` após restore concluído é rejeitado com `InconsistentState` antes de qualquer
   escrita. Justificativa: evitar complexidade (TXID por transação, backups independentes,
   recuperação individual) que aumentaria o risco de corrupção do ledger sem benefício operacional
   comprovado.
 - **Suíte Python:** `python -m unittest discover -s BIGTP_REBUILD/tools/tests -p "test_rollback.py"`
-  → **56 testes, 0 falhas, 0 erros, exit 0**, 5.756 s (após a correção).
+  → **57 testes, 0 falhas, 0 erros, exit 0**, 6.006 s (após a correção).
 - **Testes de segurança:** cobertos pela suíte existente — prepare/restore normais, idempotência,
   LONG acima de 2.147.483.647, ganho/gasto, integridade de backup, hash incorreto, ledger
   corrompido, lock existente, tags NBT inválidas, interrupção antes/depois da gravação do NBT,
@@ -127,7 +127,7 @@ Confirmação de integridade: hashes idênticos aos da homologação final de 06
 - **Testes automatizados (Java offline):** 95 casos (suíte `TestRunner`), 0 falhas, com
   `-Xverify:all` (build de 2026-12-06). Grupos: store, migrate, ingress, protocol, log, access,
   guard/patch, cost, round, parity.
-- **Testes automatizados (Python):** 56 casos em `test_rollback.py`, 0 falhas (rollback,
+- **Testes automatizados (Python):** 57 casos em `test_rollback.py`, 0 falhas (rollback,
   integridade, dry-run, recuperação, ciclo único, concorrência).
 - **Testes de integração (bytecode):** `TpVerifier` — JRMCore 55/0, NPCDBC 11/0, DragonBlockC 11/0.
 - **Testes dentro do jogo (cliente/servidor, 1 jogador):** executados em 2026-12-05/06 — boot,
@@ -148,7 +148,7 @@ Confirmação de integridade: hashes idênticos aos da homologação final de 06
   - Conflitos de terceiros conhecidos: `AM2_at.cfg` ausente, `NPCDBCLateMixins` rejeitado como
     plugin, id de encantamento 100 (CustomNPCs × AM2).
   - Procedência histórica dos JARs originais não comprovada (apenas integridade/reprodutibilidade).
-  - Rollback suporta ciclo único por jogador/mundo (documentado).
+  - Rollback suporta ciclo único por instância/cópia do mundo (documentado).
   - Migração de playerdata testada em cópia, não no mundo ativo.
 - **Informativo:**
   - `setCompat(jrmcTpint)` regrava o espelho saturado a cada ~1 s com `before=0` (cópia própria
@@ -161,7 +161,7 @@ Confirmação de integridade: hashes idênticos aos da homologação final de 06
 **APROVADO COM LIMITAÇÕES DOCUMENTADAS**
 
 Justificativa: os JARs finais permanecem byte a byte inalterados (hashes conferem com a
-homologação de 06/12/2026); a suíte Python (56 testes) e a suíte Java (95 casos) passam; o
+homologação de 06/12/2026); a suíte Python (57 testes) e a suíte Java (95 casos) passam; o
 dry-run foi validado como somente leitura e consistente com o fluxo normal; a divergência do
 `TpIngress` foi investigada e é exclusivamente documental (corrigida no comentário); a
 limitação de ciclos do rollback foi formalmente documentada e testada, incluindo integridade

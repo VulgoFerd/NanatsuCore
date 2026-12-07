@@ -735,7 +735,7 @@ class TestDryRunReadOnly(unittest.TestCase):
         self.assertEqual(d0, d1)
 
 class TestSingleCycle(Base):
-    """Formalizacao da Alternativa B: ciclo unico por jogador/mundo."""
+    """Formalizacao da Alternativa B: ciclo unico por instancia/copia do mundo."""
 
     def test_first_prepare_dry_run_allowed(self):
         import io
@@ -848,6 +848,94 @@ class TestSingleCycle(Base):
         rr.restore_world(self.world)
         # dry-run nao deve levantar; apenas informa e retorna.
         rp.prepare_world(self.world, dry_run=True)
+
+    def test_concurrency_precheck_vs_lock_revalidation(self):
+        """Corrida deterministica entre pre-check (somente leitura) e aquisicao
+        do lock: outro processo conclui o ciclo no meio; a revalidacao sob lock
+        rejeita a operacao sem escrever nada."""
+        import unittest.mock
+
+        # 1. Prepare the world (ciclo NAO concluido: COMMITTED mas nao restored)
+        rp.prepare_world(self.world)
+
+        broot = jn.backup_root(self.world)
+        ledger_path = os.path.join(broot, jn.LEDGER_NAME)
+        backup_path = os.path.join(broot, self.name)
+
+        # Capture pre-state (before simulated race)
+        h_playerdata_before = jn.sha256_file(self.path)
+        h_backup_before = jn.sha256_file(backup_path)
+        h_ledger_before = jn.sha256_file(ledger_path)
+        files_before = sorted(os.listdir(broot))
+
+        # Track pre-check occurrence
+        pre_check_calls = {"count": 0}
+        real_cycle_completed = rp._cycle_completed
+
+        def tracked_cycle_completed(ledger_arg):
+            pre_check_calls["count"] += 1
+            if pre_check_calls["count"] == 1:
+                # Pre-check: simulate ciclo ainda nao concluido
+                return False
+            # Re-validation (e posteriores): funcao real
+            return real_cycle_completed(ledger_arg)
+
+        # Save reference to original acquire_lock BEFORE patching
+        _real_acquire = jn.acquire_lock
+
+        # Simulate process B completing the cycle when lock is acquired
+        def completing_acquire_lock(world_arg, timeout=30.0):
+            ledger = jn.load_ledger(ledger_path)
+            for name, entry in ledger.get("files", {}).items():
+                if isinstance(entry, dict):
+                    entry["restored"] = True
+                    entry["restored_at"] = "2026-12-07T00:00:00"
+                    entry["state"] = "COMMITTED"
+            jn.save_ledger(ledger_path, ledger)
+            return _real_acquire(world_arg, timeout)
+
+        ledger_hash_after_simulated = {"value": None}
+
+        def wrapped_acquire(world_arg, timeout=30.0):
+            result = completing_acquire_lock(world_arg, timeout)
+            ledger_hash_after_simulated["value"] = jn.sha256_file(ledger_path)
+            return result
+
+        with unittest.mock.patch.object(rp, "_cycle_completed", tracked_cycle_completed), \
+             unittest.mock.patch.object(jn, "acquire_lock", wrapped_acquire):
+            with self.assertRaises(jn.InconsistentState) as ctx:
+                rp.prepare_world(self.world)
+
+        msg = str(ctx.exception)
+        self.assertIn("REJEITADO", msg)
+        self.assertIn("ciclo", msg.lower())
+
+        # Pre-check realmente ocorreu antes da alteracao simulada
+        self.assertGreaterEqual(pre_check_calls["count"], 2,
+                                "pre-check e revalidacao devem ambas executar")
+
+        # Estado do ledger mudou entre as duas verificacoes
+        post_ledger = jn.load_ledger(ledger_path)
+        self.assertTrue(real_cycle_completed(post_ledger),
+                        "ledger deve mostrar ciclo concluido apos processo B simulado")
+        self.assertNotEqual(h_ledger_before, ledger_hash_after_simulated["value"],
+                            "ledger deve ter mudado entre pre-check e revalidacao")
+
+        # Playerdata nao alterado pela operacao rejeitada
+        self.assertEqual(jn.sha256_file(self.path), h_playerdata_before)
+
+        # Backup nao sobrescrito
+        self.assertEqual(jn.sha256_file(backup_path), h_backup_before)
+
+        # Ledger nao alterado alem da simulacao
+        self.assertEqual(jn.sha256_file(ledger_path), ledger_hash_after_simulated["value"])
+
+        # Lock liberado corretamente
+        self.assertFalse(os.path.isfile(jn.lock_path(self.world)))
+
+        # Sem arquivos temporarios ou diretorios inesperados
+        files_after = sorted(os.listdir(broot))
+        self.assertEqual(files_before, files_after)
 
 
 if __name__ == "__main__":

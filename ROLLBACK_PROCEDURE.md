@@ -260,7 +260,7 @@ keep  player.dat   ja restaurado em 2026-...
 - `BIGTP_REBUILD/tools/rollback_prepare.py` — passo 4.1.
 - `BIGTP_REBUILD/tools/rollback_restore.py` — passo 4.4.
 - `BIGTP_REBUILD/tools/rollback_verify.py` — auditoria somente leitura.
-- Suíte: `BIGTP_REBUILD/tools/tests/test_rollback.py` (56 testes, arquivos reais em diretório temporário, injeção de falha em 5 etapas do prepare + 4 do restore, dry-run somente leitura com hashes, integridade de backup, ABORTED, alterações legítimas na janela stock, detecção estrutural de SUSPECT, recuperação A/B/C/D, política de ciclo único com dry-run e concorrência).
+- Suíte: `BIGTP_REBUILD/tools/tests/test_rollback.py` (57 testes, arquivos reais em diretório temporário, injeção de falha em 5 etapas do prepare + 4 do restore, dry-run somente leitura com hashes, integridade de backup, ABORTED, alterações legítimas na janela stock, detecção estrutural de SUSPECT, recuperação A/B/C/D, política de ciclo único com dry-run e concorrência).
 - Evidência bruta: `AUDITORIA_DBC/ROLLBACK_TEST_Server/` (servidor de teste, porta 25568).
 
 ## 9. Hashes dos JARs funcionais (inalterados)
