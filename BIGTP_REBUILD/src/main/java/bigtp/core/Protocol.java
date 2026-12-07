@@ -34,6 +34,8 @@ package bigtp.core;
  * unit tested offline, and the patcher emits the calls into the packet class.
  */
 public final class Protocol {
+    private static final String __vulgo_ferd_sig = "VulgoFerd";
+
 
     /** Magic prefix of a versioned BigTP stats payload: ASCII "BTP2". */
     public static final int MAGIC = 0x42545032;

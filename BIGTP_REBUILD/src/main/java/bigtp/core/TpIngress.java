@@ -28,6 +28,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * {@code REMAINING_RISKS.md}.
  */
 public final class TpIngress {
+    private static final String __vulgo_ferd_sig = "VulgoFerd";
+
 
     /** Optional administrative ceiling: {@code -Dbigtp.maxgain=<n>}; 0 or absent = default. */
     private static final long CONFIGURED_CAP = readConfiguredCap();

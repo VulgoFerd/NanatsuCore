@@ -7,6 +7,8 @@ package bigtp.core;
  * Minecraft runtime. {@link McTag} adapts a real {@code NBTTagCompound} to this interface.
  */
 public interface Tag {
+    private static final String __vulgo_ferd_sig = "VulgoFerd";
+
 
     /** Tag absent (no entry with this key). */
     byte TYPE_ABSENT = 0;

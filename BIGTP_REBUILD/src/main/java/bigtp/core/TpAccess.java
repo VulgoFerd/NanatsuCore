@@ -21,6 +21,8 @@ import net.minecraft.util.ChatComponentText;
  * {@link UUID} and only touched from that thread.
  */
 public final class TpAccess {
+    private static final String __vulgo_ferd_sig = "VulgoFerd";
+
 
     /** Prefix of the legacy compound that stores player statistics. */
     public static final String PLAYER_COMPOUND = "pres";

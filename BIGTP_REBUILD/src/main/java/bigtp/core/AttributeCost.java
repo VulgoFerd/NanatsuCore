@@ -28,6 +28,8 @@ package bigtp.core;
  * read from the unpatched original method.
  */
 public final class AttributeCost {
+    private static final String __vulgo_ferd_sig = "VulgoFerd";
+
 
     /** Source of the configuration values, so the pure formula can be tested offline. */
     public interface Config {

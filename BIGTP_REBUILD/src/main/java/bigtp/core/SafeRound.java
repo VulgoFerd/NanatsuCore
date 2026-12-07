@@ -15,6 +15,8 @@ import java.math.BigDecimal;
  * unchanged, because they have no rounded representation.
  */
 public final class SafeRound {
+    private static final String __vulgo_ferd_sig = "VulgoFerd";
+
 
     private SafeRound() {
     }

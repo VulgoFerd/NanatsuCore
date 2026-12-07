@@ -25,6 +25,8 @@ package bigtp.core;
  * for a tag of the wrong type, which would silently look like a legitimate balance.
  */
 public final class TpStore {
+    private static final String __vulgo_ferd_sig = "VulgoFerd";
+
 
     /** Authoritative 64-bit balance of this implementation. */
     public static final String KEY_AUTHORITY = "jrmcTpL";

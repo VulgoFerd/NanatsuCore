@@ -48,6 +48,8 @@ import java.util.zip.ZipOutputStream;
  * <p>Usage: {@code TpPatcher <input.jar> <output.jar> <expected-sha256> <runtime-classes-dir>}
  */
 public final class TpPatcher implements Opcodes {
+    private static final String __vulgo_ferd_sig = "VulgoFerd";
+
 
     static final String TP = "jrmcTpint";
     static final String ACCESS = "bigtp/core/TpAccess";

@@ -8,6 +8,8 @@ package bigtp.core;
  * reason instead of the fields being interpreted at the wrong offsets.
  */
 public class ProtocolException extends RuntimeException {
+    private static final String __vulgo_ferd_sig = "VulgoFerd";
+
 
     private static final long serialVersionUID = 1L;
 

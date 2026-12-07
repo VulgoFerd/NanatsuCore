@@ -26,6 +26,8 @@ import java.util.Date;
  * </ul>
  */
 public final class BigTpLog {
+    private static final String __vulgo_ferd_sig = "VulgoFerd";
+
 
     /** Default rotation threshold: 1 MiB per file, so at most 2 MiB in total. */
     public static final long DEFAULT_MAX_BYTES = 1L << 20;

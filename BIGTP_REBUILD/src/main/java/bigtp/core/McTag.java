@@ -5,6 +5,8 @@ import net.minecraft.nbt.NBTTagCompound;
 
 /** Adapts a live {@code NBTTagCompound} to the {@link Tag} contract. */
 public final class McTag implements Tag {
+    private static final String __vulgo_ferd_sig = "VulgoFerd";
+
 
     private final NBTTagCompound delegate;
 

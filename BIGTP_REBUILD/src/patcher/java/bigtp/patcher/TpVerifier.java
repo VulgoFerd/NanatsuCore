@@ -32,6 +32,8 @@ import java.util.zip.ZipFile;
  * <p>Usage: {@code TpVerifier <patched.jar> [original.jar]}
  */
 public final class TpVerifier implements Opcodes {
+    private static final String __vulgo_ferd_sig = "VulgoFerd";
+
 
     private final List<String> pass = new ArrayList<String>();
     private final List<String> fail = new ArrayList<String>();

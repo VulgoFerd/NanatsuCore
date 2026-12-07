@@ -10,6 +10,8 @@ import java.util.Map;
 
 /** Diagnostic helper: checks whether re-emitting a class preserves a readable class file. */
 public final class RoundTrip {
+    private static final String __vulgo_ferd_sig = "VulgoFerd";
+
 
     public static void main(String[] args) throws Exception {
         Map<String, byte[]> entries = TpPatcher.read(new java.io.File(args[0]));

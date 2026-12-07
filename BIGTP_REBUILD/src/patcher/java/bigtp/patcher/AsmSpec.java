@@ -21,6 +21,8 @@ import java.util.List;
  * mismatch on an unexpected JAR fails loudly instead of corrupting bytecode.
  */
 public final class AsmSpec implements Opcodes {
+    private static final String __vulgo_ferd_sig = "VulgoFerd";
+
 
     private AsmSpec() {
     }
