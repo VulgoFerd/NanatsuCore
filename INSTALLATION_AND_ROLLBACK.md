@@ -4,8 +4,8 @@
 
 | Arquivo | Bytes | SHA-256 |
 |---|---:|---|
-| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.583.343 | `cb1823108d8664a476a51931141760f2ad6ed53d3f5118a40afca69f0d48d5e3` |
-| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.160.642 | `bb7f4380574675073ccc73d80668ad4b82ff3e52cc250bdedb1526a94c0e31db` |
+| `JRMCore-v1.3.51-bigtp-rebuild.jar` | 2.583.343 | `7417de264454227a0cd33b3f7edc699ced256112fa7a85c22c772fb8f506e0e9` |
+| `npcdbc-1.2.1-hotfix1-bigtp-rebuild.jar` | 5.160.642 | `45901c199a49c533992eea58bf51187ac342236c46ecd386e7ef775bb19598c0` |
 | `DragonBlockC-v1.4.85-bigtp-rebuild.jar` | 15.177.093 | `3fdbf8c51cba94b9c72777d55618154834995fce5c25450bf7043138dd09c54e` |
 
 Valores antigos (`ba14cbf6…` / `ad395c04…`, 2.582.928 / 5.160.291 B) pertenciam a um build
